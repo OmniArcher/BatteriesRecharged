@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The client plugin: runs inside the game (Escape From Tarkov) through BepInEx.
+    The game runs on Unity's Mono runtime, so we target .NET Standard 2.1, the same as SPT's own client plugins.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>BatteriesRecharged.Client</AssemblyName>
+    <RootNamespace>BatteriesRecharged.Client</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>1.0.0</Version>
+
+    <SptDir Condition="'$(SptDir)' == ''">D:\Spt</SptDir>
+    <Managed>$(SptDir)\EscapeFromTarkov_Data\Managed</Managed>
+    <PluginInstallDir>$(SptDir)\BepInEx\plugins\BatteriesRecharged</PluginInstallDir>
+    <ModelBundle>$(MSBuildThisFileDirectory)..\Art\Unity\Bundles\batteriesrecharged.bundle</ModelBundle>
+  </PropertyGroup>
+
+  <!--
+    References: the game's own code and Unity, BepInEx, Harmony and SPT's helpers.
+    Private="false" means "don't copy these next to our DLL"; they already exist in the game folder.
+  -->
+  <ItemGroup>
+    <Reference Include="$(SptDir)\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="$(SptDir)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(SptDir)\BepInEx\plugins\spt\spt-reflection.dll" Private="false" />
+    <Reference Include="$(SptDir)\BepInEx\plugins\spt\spt-common.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\Comfort*.dll" Private="false" />
+    <Reference Include="$(Managed)\Sirenix*.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
+    <Reference Include="$(Managed)\Cinemachine.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="$(Managed)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="$(Managed)\ItemComponent.Types.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- After each build, copy our DLL into the game's BepInEx plugins folder. -->
+  <Target Name="CopyToGame" AfterTargets="Build">
+    <MakeDir Directories="$(PluginInstallDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginInstallDir)" />
+    <!-- Our 3D models, built by Art/Unity (BuildModBundle). -->
+    <Copy SourceFiles="$(ModelBundle)" DestinationFolder="$(PluginInstallDir)" Condition="Exists('$(ModelBundle)')" SkipUnchangedFiles="true" />
+    <!-- The "iykyk" headset sound. -->
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\Art\Sound\beep2.mp3" DestinationFolder="$(PluginInstallDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Copied $(TargetFileName) to $(PluginInstallDir)" />
+  </Target>
+
+</Project>

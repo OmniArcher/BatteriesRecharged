@@ -1,0 +1,39 @@
+namespace BatteriesRecharged.Server;
+
+/// <summary>
+/// Permanent IDs for every item this mod adds, plus the vanilla IDs we use.
+///
+/// NEVER change a new-item ID once a version has been played. Profiles save items by ID,
+/// so changing one makes those items vanish (or break the profile).
+/// </summary>
+public static class ItemIds
+{
+    // ---- New items added by this mod (randomly generated, reserved 2026-11-30) ----
+    public const string CR123A        = "c6a9333ec824665bb8fea284";
+    public const string CR2032        = "2ce3df847bd3dfb42dcb699a";
+    public const string AAA           = "11b5e7e0198a55a24fce9c0b";
+    public const string RCR123A       = "9fecfae334987a86add19da4"; // rechargeable
+    public const string NiMH_AA       = "5095364572822821c3033f4c"; // rechargeable
+    public const string NiMH_AAA      = "9977d5ed2db0e2369915f8b7"; // rechargeable
+    public const string Li18650       = "446f69514b50fb543d2cfbaf"; // rechargeable
+    // RETIRED 2026-12-01: the portable Battery Charger item was removed (replaced by the Charging Station hideout area).
+    // Don't reuse this ID for anything else.
+    public const string BatteryCharger = "b02b6db8b5bd251289e9bdce";
+
+    // Battery packs (disposable batteries only)
+    public const string PackCR123A    = "2c3cd8c960d209a50920263e";
+    public const string PackCR2032    = "70108fc11f472643535369c5";
+    public const string PackAAA       = "65552ba1469d188fbee6bb19";
+    public const string PackAA        = "ce6a4e1208f5ca7bd241ecae";
+    public const string PackD         = "ce43d814c852670fefc8583a";
+    // Spare: 95e1091b5ffbbe144822c732, 4aef18302d02d5bbeeb8cc4b
+
+    // ---- Vanilla items ----
+    public const string AABattery     = "5672cb124bdc2d1a0f8b4568";
+    public const string DBattery      = "5672cb304bdc2dc2088b456a";
+    public const string SimpleWallet  = "5783c43d2459774bbe137486"; // cloned to make battery packs
+
+    // ---- Vanilla categories ----
+    public const string BatteryCategory          = "57864ee62459775490116fc1"; // item parent "Battery"
+    public const string HandbookElectronics      = "5b47574386f77428ca22b2ed"; // handbook folder for batteries
+}

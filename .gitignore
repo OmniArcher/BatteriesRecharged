@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+
+# Editor files
+.vs/
+*.user
+
+# Game and SPT DLLs (and any other compiled binaries)
+*.dll
+*.pdb
+
+# Reference folders (decompiled game and SPT code, tools)
+_reference/
+Ref/
+
+# Local working notes, and release output
+PLAN.md
+HANDOFF.md
+release/
+_fix*.cjs

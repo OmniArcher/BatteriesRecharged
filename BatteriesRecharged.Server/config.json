@@ -1,0 +1,93 @@
+// BatteriesRecharged server settings. Restart the SPT server after a change.
+{
+  // true = red dots and holo sights also need batteries.
+  "enableRedDots": false,
+
+  // How fast all batteries drain. 1.0 = normal, 2.0 = twice as fast, 0.5 = half as fast.
+  "drainMultiplier": 1.0,
+
+  // Hours that a full battery powers a device that is switched on, per device category.
+  // Devices drain only in raid.
+  "deviceRuntimeHours": {
+    "NightVision": 3,
+    "ThermalVision": 3,
+    "SpecialScope": 2,
+    "Flashlight": 5,
+    "TacticalCombo": 5,
+    "LightLaser": 5,
+    "Headphones": 10,
+    "Collimator": 30,
+    "CompactCollimator": 30
+  },
+
+  // The sound of a worn headset with a dead battery:
+  // "None" = normal hearing, "Low" = slightly muffled, "High" = heavily muffled.
+  "deadHeadsetMuffle": "Low",
+
+  // true = headsets have an On / Off switch and drain only while on. false = always on while worn.
+  "headsetPowerSwitch": true,
+
+  // How often the new batteries spawn as loot. 1.0 = normal, 0 = never.
+  "lootMultiplier": 1.0,
+
+  // true = Mechanic and Peacekeeper sell the new batteries.
+  "addTraderOffers": true,
+
+  // Chance (0-100) that a bot's powered device has a battery in it.
+  "botDeviceBatteryChance": 100,
+
+  // Chance (0-100) that a scav, PMC or boss has a spare in its pockets or rig: a loose battery
+  // (bosses: a rechargeable battery or a pack).
+  "botPocketBatteryChance": 10,
+
+  // Chance (0-100), rolled separately, that a bot with a backpack has a spare in it: half loose
+  // batteries (bosses: rechargeable), half packs.
+  "botBackpackBatteryChance": 40,
+
+  // Battery charge for bots, by tier (all values 0-100).
+  //   roles                 = bot roles in the tier. "boss*" = every role that starts with "boss".
+  //                           Roles that match no tier use "default".
+  //   deviceMin / deviceMax = charge of batteries in the bot's devices.
+  //   spareMin / spareMax   = charge of spare batteries in the bot's backpack.
+  //   fullChance            = % chance that a battery is completely full.
+  "botBatteryTiers": {
+    "scav": {
+      "roles": ["assault", "marksman", "crazyAssaultEvent", "cursedAssault", "assaultGroup", "infected*"],
+      "deviceMin": 5, "deviceMax": 50, "spareMin": 20, "spareMax": 80, "fullChance": 0
+    },
+    "pmc": {
+      "roles": ["pmcUSEC", "pmcBEAR", "usec", "bear"],
+      "deviceMin": 30, "deviceMax": 90, "spareMin": 60, "spareMax": 100, "fullChance": 15
+    },
+    "elite": {
+      "roles": ["pmcBot", "exUsec", "follower*", "sectant*", "arenaFighter*", "tagillaHelperAgro"],
+      "deviceMin": 50, "deviceMax": 95, "spareMin": 70, "spareMax": 100, "fullChance": 30
+    },
+    "boss": {
+      "roles": ["boss*", "sectantPriest"],
+      "deviceMin": 70, "deviceMax": 100, "spareMin": 85, "spareMax": 100, "fullChance": 60
+    },
+    "default": {
+      "roles": [],
+      "deviceMin": 20, "deviceMax": 90, "spareMin": 70, "spareMax": 100, "fullChance": 10
+    }
+  },
+
+  // Real hours for the Charging Station to charge a battery from 0 to 100, with the generator on.
+  "batteryChargeHours": {
+    "RCR123A": 2,
+    "NiMH AA": 3,
+    "NiMH AAA": 2,
+    "18650": 4
+  },
+
+  // Hours to full charge for a rechargeable battery that is not in the list above.
+  "chargerHoursToFull": 4,
+
+  // true = players may use the test tools in their F12 menu ("Drain multiplier" and "DEBUG: DRAIN BATTERY").
+  // Keep false for normal play, and on a shared Fika server.
+  "allowClientTestSettings": false,
+
+  // true = extra details in the server log. Turn it on before you report a bug.
+  "debugLogging": false
+}

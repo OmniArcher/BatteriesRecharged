@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>BatteriesRecharged.Server</AssemblyName>
+    <RootNamespace>BatteriesRecharged.Server</RootNamespace>
+
+    <!-- Your SPT install. Change this one line if SPT ever moves. -->
+    <SptDir Condition="'$(SptDir)' == ''">D:\Spt</SptDir>
+    <SptRuntime>$(SptDir)\SPT_Runtime</SptRuntime>
+    <ModInstallDir>$(SptRuntime)\user\mods\BatteriesRecharged</ModInstallDir>
+  </PropertyGroup>
+
+  <!-- Build against the exact SPT DLLs you run. Private=false: don't copy them into our mod. -->
+  <ItemGroup>
+    <Reference Include="SPTarkov.Server.Core"><HintPath>$(SptRuntime)\SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.DI"><HintPath>$(SptRuntime)\SPTarkov.DI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.Common"><HintPath>$(SptRuntime)\SPTarkov.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.Reflection"><HintPath>$(SptRuntime)\SPTarkov.Reflection.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(SptRuntime)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SemanticVersioning"><HintPath>$(SptRuntime)\SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- After every build, copy the mod straight into SPT so you can just launch and test. -->
+  <Target Name="CopyToSpt" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
+    <!-- Only copy config.json if there isn't one yet, so your in-game tweaks aren't overwritten. -->
+    <Copy SourceFiles="config.json" DestinationFolder="$(ModInstallDir)" Condition="!Exists('$(ModInstallDir)\config.json')" />
+  </Target>
+
+</Project>
