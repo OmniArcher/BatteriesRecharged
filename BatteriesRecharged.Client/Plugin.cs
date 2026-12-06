@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx.Bootstrap;
@@ -38,7 +39,7 @@ public class Plugin : BaseUnityPlugin
     // Same ID as the server mod, so it's clear they belong together.
     public const string Guid = "com.omnia.batteriesrecharged";
     public const string Name = "OmniArcher-BatteriesRecharged"; // the Forge wants "Author-ModName"
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
 
     /// <summary>Our logger. Lines go to BepInEx\LogOutput.log (and the BepInEx console, if it's turned on).</summary>
     internal static ManualLogSource Log;
@@ -366,5 +367,45 @@ public class Plugin : BaseUnityPlugin
             new BorkelLowBatteryPatch().Enable();
             Log.LogInfo("BorkelRNVG found: night vision blackout and low battery effects added to its renderer.");
         }
+    }
+
+    private bool _switchedOff;
+
+    /// <summary>
+    /// When the server part of the mod is missing (see ServerSettings.ServerMissing), switch the client part off:
+    /// without it there are no settings and no battery items, and half-working patches only confuse the player.
+    /// Harmony must be changed on the main thread, so this runs here and not in the request task.
+    /// </summary>
+    private void Update()
+    {
+        if (_switchedOff || !ServerSettings.ServerMissing) return;
+        _switchedOff = true;
+        var removed = 0;
+        try
+        {
+            // Our patches: every patch method that comes from one of our DLLs (client, Fika).
+            foreach (var original in Harmony.GetAllPatchedMethods().ToList())
+            {
+                var info = Harmony.GetPatchInfo(original);
+                if (info == null) continue;
+                var ours = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
+                    .Where(p => p.PatchMethod?.DeclaringType?.Assembly.GetName().Name.StartsWith("BatteriesRecharged") == true)
+                    .ToList();
+                foreach (var patch in ours)
+                {
+                    new Harmony(patch.owner).Unpatch(original, patch.PatchMethod);
+                    removed++;
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Log.LogError($"Couldn't switch off all patches ({removed} done): {e}");
+        }
+        // Our helpers on this GameObject (drain loop, low battery flicker, quick change) stop too.
+        foreach (var c in GetComponents<MonoBehaviour>())
+            if (c != this && c.GetType().Assembly == GetType().Assembly) c.enabled = false;
+        Log.LogWarning($"The server part of BatteriesRecharged is not installed (user/mods/BatteriesRecharged). " +
+                       $"The client part is switched off ({removed} patches removed). Install both parts, or remove both.");
     }
 }

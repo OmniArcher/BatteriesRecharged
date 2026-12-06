@@ -32,6 +32,7 @@ internal static class BrutalRealisticOption
     /// <summary>Sends the choice to the server in the background (the game must not wait for it).</summary>
     private static void Tell()
     {
+        if (ServerSettings.ServerMissing) return;
         var json = $"{{\"enabled\":{(On ? "true" : "false")}}}";
         Task.Run(async () =>
         {
@@ -45,6 +46,7 @@ internal static class BrutalRealisticOption
             }
             catch (Exception e)
             {
+                if (ServerSettings.CheckServerMissing(e)) return; // Plugin.Update() reports it
                 Plugin.Verbose($"Brutal Realistic: couldn't reach the server: {e.Message}");
             }
         });

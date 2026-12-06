@@ -52,8 +52,26 @@ Extract the new zip over the old files. This replaces `config.json`, so keep a c
 
 ## Remove
 
-The mod adds items and a hideout area to your profile. **Removal has not been tested.** Restore the profile backup
-that you made before you installed the mod, then delete the two folders.
+The mod adds items to your profile. Restore the profile backup that you made before you installed the mod, or keep
+your progress and remove only the mod's items:
+
+1. Close the game, the launcher and the SPT server.
+2. Back up your profiles (`SPT_Runtime\user\profiles`).
+3. Delete both folders: `BepInEx\plugins\BatteriesRecharged` and `SPT_Runtime\user\mods\BatteriesRecharged`.
+   Delete the folders themselves: an empty folder in `user\mods` gives an error at server start.
+4. Optional: delete the settings, `BepInEx\config\com.omnia.batteriesrecharged.cfg` and the `BatteriesRecharged*`
+   files next to it.
+5. Open `SPT_Runtime\SPT_Data\configs\core.json` and set `"removeModItemsFromProfile": true`.
+6. Start the server once. It deletes the mod's items (batteries, packs, multimeter) from your profiles: the server log
+   shows a "Deleting item id" line for each. Your devices and vanilla batteries stay.
+7. Stop the server and set `removeModItemsFromProfile` back to `false`.
+
+Step 5 is needed: without it the server says "DO NOT USE THIS PROFILE" for every profile that has one of the mod's
+items, also a battery inside a device. The setting works on all profiles in `user\profiles`, and it also removes the
+items of other mods that you removed. To keep a profile untouched, move it out of the folder before step 6.
+
+Remove both parts. With only the server part, devices work without batteries and their battery slots look empty. With
+only the client part, the client switches itself off and writes a warning to the BepInEx log (1.1.1 and later).
 
 ## Settings
 

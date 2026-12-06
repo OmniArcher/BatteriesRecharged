@@ -43,8 +43,33 @@ public static class ServerSettings
     private static bool _loading;
     private static DateTime _nextTry = DateTime.MinValue;
 
+    /// <summary>
+    /// True when the server answered "not found" for our route: the server part of the mod is not installed.
+    /// Then we stop asking, and Plugin.Update() switches the client part off.
+    /// </summary>
+    public static volatile bool ServerMissing;
+
+    /// <summary>
+    /// Checks a failed request. "Http response status code: NotFound" means the server has no route for us,
+    /// so the server mod is missing (other errors, such as a restarting server, are worth a retry).
+    /// Returns true when the server mod is missing.
+    /// </summary>
+    public static bool CheckServerMissing(Exception e)
+    {
+        for (var x = e; x != null; x = x.InnerException)
+        {
+            if (x.Message != null && x.Message.Contains("NotFound"))
+            {
+                ServerMissing = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static ClientSettings Get()
     {
+        if (ServerMissing) return null;
         if (_settings != null || _loading || DateTime.UtcNow < _nextTry) return _settings;
         _loading = true;
         Task.Run(async () =>
@@ -57,6 +82,7 @@ public static class ServerSettings
             }
             catch (Exception e)
             {
+                if (CheckServerMissing(e)) return; // Plugin.Update() logs it and switches the client part off
                 Plugin.Log.LogError($"Couldn't get settings from the server (will retry in 30 s): {e.Message}");
                 _nextTry = DateTime.UtcNow.AddSeconds(30);
             }

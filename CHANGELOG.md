@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1
+
+Hotfix.
+
+- **Removal**: tested, with steps in the README. SPT refuses a profile that still has the mod's items, so set
+  `removeModItemsFromProfile` in SPT's `core.json` for one server start after you delete the mod.
+- **Client without the server part**: the client now switches itself off and writes one warning to the BepInEx log.
+  Before, it asked the server for its settings every 30 seconds (an `[UNHANDLED]` error in the server log each time)
+  and some features half-worked, such as the power icon on goggles.
+
 ## 1.1.0
 
 - **Damaged devices** (with Component Wear): a worn light or laser dims and flickers, and a broken one gives no power.

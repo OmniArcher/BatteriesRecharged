@@ -15,7 +15,7 @@ public record ModMetadata : AbstractModMetadata
     public override string Name { get; init; } = "BatteriesRecharged";
     public override string Author { get; init; } = "OmniArcher";
     public override List<string>? Contributors { get; init; }
-    public override Version Version { get; init; } = new("1.1.0");
+    public override Version Version { get; init; } = new("1.1.1");
     public override Range SptVersion { get; init; } = new("~4.0.0"); // any 4.0.x
     public override List<string>? Incompatibilities { get; init; }
     public override Dictionary<string, Range>? ModDependencies { get; init; }
@@ -30,7 +30,7 @@ public class ModMetadata : IModMetadata
     public string Name { get; init; } = "BatteriesRecharged";
     public string Author { get; init; } = "OmniArcher";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("1.1.0");
+    public Version Version { get; init; } = new("1.1.1");
     public Range SptVersion { get; init; } = new("~4.1.0"); // any 4.1.x
     public bool HasPrepatcher { get; init; } = false;
     public List<string>? Incompatibilities { get; init; }
