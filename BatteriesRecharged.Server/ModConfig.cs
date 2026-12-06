@@ -70,6 +70,17 @@ public class ModConfig
     public double BotBackpackBatteryChance { get; set; } = 40;
 
     /// <summary>
+    /// Bot roles that can carry spare batteries ("ruaf*" means every role starting with "ruaf").
+    /// PMCs and bosses always can, whatever this list says.
+    /// </summary>
+    [JsonPropertyName("botSpareBatteryRoles")]
+    public List<string> BotSpareBatteryRoles { get; set; } =
+    [
+        "assault", "assaultGroup", "cursedAssault", "marksman", "pmcBEAR", "pmcUSEC", "pmcBot",
+        "blackDiv*", "ruaf*", "remnant*", "followerUntar*", // custom bot types from other mods
+    ];
+
+    /// <summary>
     /// Battery charge for bots, by tier. Each tier lists the bot roles it covers ("boss*" means every role
     /// starting with "boss"). An exact role name beats a "*" pattern. Roles that match no tier use "default".
     /// </summary>
@@ -85,16 +96,19 @@ public class ModConfig
         {
             Roles = ["pmcUSEC", "pmcBEAR", "usec", "bear"],
             DeviceMin = 30, DeviceMax = 90, SpareMin = 60, SpareMax = 100, FullChance = 15,
+            WearChance = 25, WearMin = 30, WearMax = 90,
         },
         ["elite"] = new()
         {
             Roles = ["pmcBot", "exUsec", "follower*", "sectant*", "arenaFighter*", "tagillaHelperAgro"],
             DeviceMin = 50, DeviceMax = 95, SpareMin = 70, SpareMax = 100, FullChance = 30,
+            WearChance = 15, WearMin = 40, WearMax = 90,
         },
         ["boss"] = new()
         {
             Roles = ["boss*", "sectantPriest"],
             DeviceMin = 70, DeviceMax = 100, SpareMin = 85, SpareMax = 100, FullChance = 60,
+            WearChance = 10, WearMin = 60, WearMax = 100,
         },
         ["default"] = new()
         {
@@ -114,6 +128,7 @@ public class ModConfig
         ["NiMH AA"] = 3,
         ["NiMH AAA"] = 2,
         ["18650"] = 4,
+        ["Multimeter"] = 4,
     };
 
     /// <summary>Hours to full charge for any rechargeable battery not listed in batteryChargeHours.</summary>
@@ -123,7 +138,9 @@ public class ModConfig
     /// <summary>Hours from 0 to 100 for one battery type (looked up by its short name, e.g. "NiMH AA").</summary>
     public double ChargeHoursFor(string batteryId)
     {
-        var shortName = BatteryDefinitions.NewBatteries.FirstOrDefault(b => b.Id == batteryId)?.ShortName;
+        var shortName = batteryId == ItemIds.Multimeter
+            ? BatteryDefinitions.MultimeterShortName
+            : BatteryDefinitions.NewBatteries.FirstOrDefault(b => b.Id == batteryId)?.ShortName;
         var hours = shortName is not null && BatteryChargeHours.TryGetValue(shortName, out var h) ? h : ChargerHoursToFull;
         return Math.Max(0.01, hours);
     }
@@ -134,6 +151,22 @@ public class ModConfig
     /// </summary>
     [JsonPropertyName("allowClientTestSettings")]
     public bool AllowClientTestSettings { get; set; } = false;
+
+    /// <summary>Charge (0-100) the multimeter uses for one reading.</summary>
+    [JsonPropertyName("multimeterUsePercent")]
+    public double MultimeterUsePercent { get; set; } = 2;
+
+    /// <summary>Intellect skill points for one reading (100 points = 1 level). 0 = none.</summary>
+    [JsonPropertyName("multimeterIntellectXp")]
+    public double MultimeterIntellectXp { get; set; } = 2;
+
+    /// <summary>
+    /// true = the mod wears bots' powered devices itself (chance and range per tier, in botBatteryTiers), and replaces
+    /// Component Wear's own wear on them. Only devices with a durability are worn: turn on Component Wear's Optics and
+    /// TacticalDevices (or the F12 "Brutal Realistic" option).
+    /// </summary>
+    [JsonPropertyName("botDeviceWearEnabled")]
+    public bool BotDeviceWearEnabled { get; set; } = true;
 
     /// <summary>Print extra details to the server log. Turn it on before you report a bug.</summary>
     [JsonPropertyName("debugLogging")]
@@ -156,4 +189,11 @@ public class BotChargeTier
 
     /// <summary>% chance that any one battery is completely full (100), whatever the ranges above say.</summary>
     [JsonPropertyName("fullChance")] public double FullChance { get; set; } = 0;
+
+    /// <summary>% chance that one of the bot's powered devices is worn (needs Component Wear's Optics / TacticalDevices).</summary>
+    [JsonPropertyName("wearChance")] public double WearChance { get; set; } = 40;
+
+    /// <summary>Condition range (% of the maximum) of a worn device. Below the client's "Damage effects start below" (50) it flickers.</summary>
+    [JsonPropertyName("wearMin")] public double WearMin { get; set; } = 5;
+    [JsonPropertyName("wearMax")] public double WearMax { get; set; } = 70;
 }

@@ -13,7 +13,7 @@ using Fika.Core.Networking.LiteNetLib.Utils;
 namespace BatteriesRecharged.Client;
 
 /// <summary>
-/// Fika: sends the real charge of your batteries to the other players.
+/// Fika: sends the real charge of your batteries to the other players, and the new condition of a device a hit wore.
 ///
 /// Each player's game drains only its own gear, and the game never sends a battery's charge over the network: moving,
 /// dropping or looting an item only sends the item's id and its new place. So without this, a device you drop, or that
@@ -47,7 +47,8 @@ public static class FikaBatterySync
             _timer = 0f;
             LastSent.Clear();
             _manager.RegisterPacket<BatteryChargePacket>(Receive);
-            Plugin.Verbose("Fika: battery charge sync ready.");
+            _manager.RegisterPacket<DeviceConditionPacket>(ReceiveCondition);
+            Plugin.Verbose("Fika: battery charge and device condition sync ready.");
         });
         FikaEventDispatcher.SubscribeEvent<FikaNetworkManagerDestroyedEvent>(_ =>
         {
@@ -55,6 +56,56 @@ public static class FikaBatterySync
             LastSent.Clear();
         });
         Plugin.FikaTick = Tick;
+        Plugin.FikaConditionChanged = SendCondition;
+    }
+
+    /// <summary>Called when a hit wears a device: sends its new durability to the other players at once (hits are rare).</summary>
+    private static void SendCondition(Item device)
+    {
+        if (_manager == null || device == null) return;
+        try
+        {
+            var repairable = device.GetItemComponent<RepairableComponent>();
+            if (repairable == null) return;
+            var packet = new DeviceConditionPacket();
+            packet.Ids.Add(device.Id.ToString());
+            packet.Durabilities.Add(repairable.Durability);
+            _manager.SendData(ref packet, DeliveryMethod.ReliableOrdered, broadcast: true);
+            Plugin.Verbose($"Fika: sent the condition of {device.ShortName.Localized()} ({repairable.Durability:0.#}).");
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.LogError($"Fika condition send failed: {e}");
+        }
+    }
+
+    /// <summary>
+    /// Takes the lower durability, also for your own gear: another player's shot can decide a hit on your light.
+    /// Durability only falls in a raid, so the lower value is the newer one, and a hit counted twice does no harm.
+    /// </summary>
+    private static void ReceiveCondition(DeviceConditionPacket packet)
+    {
+        try
+        {
+            var world = Singleton<GameWorld>.Instance;
+            if (world == null || packet.Ids.Count == 0) return;
+            var changed = 0;
+            for (var i = 0; i < packet.Ids.Count; i++)
+            {
+                var found = world.FindItemById(packet.Ids[i]);
+                if (found.Failed) continue;
+                var repairable = found.Value.GetItemComponent<RepairableComponent>();
+                if (repairable == null || packet.Durabilities[i] >= repairable.Durability) continue;
+                repairable.Durability = Math.Max(0f, packet.Durabilities[i]);
+                found.Value.RaiseRefreshEvent();
+                changed++;
+            }
+            Plugin.Verbose($"Fika: received the condition of {packet.Ids.Count} devices, updated {changed}.");
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.LogError($"Fika condition sync failed: {e}");
+        }
     }
 
     /// <summary>Called once a second in raid, while you're alive.</summary>
@@ -108,6 +159,35 @@ public static class FikaBatterySync
         catch (Exception e)
         {
             Plugin.Log.LogError($"Fika battery sync failed: {e}");
+        }
+    }
+}
+
+/// <summary>Device ids and their durability (Component Wear condition). Sent by FikaBatterySync when a hit wears a device.</summary>
+public class DeviceConditionPacket : INetSerializable
+{
+    public List<string> Ids = new List<string>();
+    public List<float> Durabilities = new List<float>();
+
+    public void Serialize(NetDataWriter writer)
+    {
+        writer.Put(Ids.Count);
+        for (var i = 0; i < Ids.Count; i++)
+        {
+            writer.Put(Ids[i]);
+            writer.Put(Durabilities[i]);
+        }
+    }
+
+    public void Deserialize(NetDataReader reader)
+    {
+        var count = reader.GetInt();
+        Ids = new List<string>(count);
+        Durabilities = new List<float>(count);
+        for (var i = 0; i < count; i++)
+        {
+            Ids.Add(reader.GetString());
+            Durabilities.Add(reader.GetFloat());
         }
     }
 }

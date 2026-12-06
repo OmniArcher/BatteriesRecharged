@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- Both build outputs sit next to each other. Neither build may compile the other's generated files. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;bin40\**;obj40\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!--
+    SPT 4.0.x build: dotnet build -p:Spt40=true (or ..\scripts\build.ps1 -Spt40).
+    Without that switch nothing here applies, and the build is the normal SPT 4.1.x build.
+    This file must hold these values: obj and bin paths have to be set before the SDK loads.
+  -->
+  <PropertyGroup Condition="'$(Spt40)' == 'true'">
+    <SptDir Condition="'$(SptDir)' == ''">D:\SPT4.0</SptDir>
+    <BaseIntermediateOutputPath>obj40\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin40\</BaseOutputPath>
+    <DefineConstants>$(DefineConstants);SPT40</DefineConstants>
+  </PropertyGroup>
+
+</Project>

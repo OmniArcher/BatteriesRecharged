@@ -44,32 +44,42 @@
   // batteries (bosses: rechargeable), half packs.
   "botBackpackBatteryChance": 40,
 
+  // Bot roles that can carry spare batteries. "ruaf*" = every role that starts with "ruaf".
+  // PMCs and bosses always can. The last four entries are custom bot types from other mods.
+  "botSpareBatteryRoles": [
+    "assault", "assaultGroup", "cursedAssault", "marksman", "pmcBEAR", "pmcUSEC", "pmcBot",
+    "blackDiv*", "ruaf*", "remnant*", "followerUntar*"
+  ],
+
   // Battery charge for bots, by tier (all values 0-100).
   //   roles                 = bot roles in the tier. "boss*" = every role that starts with "boss".
   //                           Roles that match no tier use "default".
   //   deviceMin / deviceMax = charge of batteries in the bot's devices.
   //   spareMin / spareMax   = charge of spare batteries in the bot's backpack.
   //   fullChance            = % chance that a battery is completely full.
+  //   wearChance            = % chance that one of the bot's powered devices is worn (lights, lasers, scopes...).
+  //   wearMin / wearMax     = condition range (% of maximum) of a worn device. Below 50% it flickers.
+  //                           Needs Component Wear's Optics and TacticalDevices (or the F12 "Brutal Realistic").
   "botBatteryTiers": {
     "scav": {
       "roles": ["assault", "marksman", "crazyAssaultEvent", "cursedAssault", "assaultGroup", "infected*"],
-      "deviceMin": 5, "deviceMax": 50, "spareMin": 20, "spareMax": 80, "fullChance": 0
+      "deviceMin": 5, "deviceMax": 50, "spareMin": 20, "spareMax": 80, "fullChance": 0, "wearChance": 40, "wearMin": 5, "wearMax": 70
     },
     "pmc": {
       "roles": ["pmcUSEC", "pmcBEAR", "usec", "bear"],
-      "deviceMin": 30, "deviceMax": 90, "spareMin": 60, "spareMax": 100, "fullChance": 15
+      "deviceMin": 30, "deviceMax": 90, "spareMin": 60, "spareMax": 100, "fullChance": 15, "wearChance": 25, "wearMin": 30, "wearMax": 90
     },
     "elite": {
-      "roles": ["pmcBot", "exUsec", "follower*", "sectant*", "arenaFighter*", "tagillaHelperAgro"],
-      "deviceMin": 50, "deviceMax": 95, "spareMin": 70, "spareMax": 100, "fullChance": 30
+      "roles": ["pmcBot", "exUsec", "follower*", "sectant*", "arenaFighter*", "tagillaHelperAgro", "blackDiv*", "ruaf*", "remnant*"],
+      "deviceMin": 50, "deviceMax": 95, "spareMin": 70, "spareMax": 100, "fullChance": 30, "wearChance": 15, "wearMin": 40, "wearMax": 90
     },
     "boss": {
       "roles": ["boss*", "sectantPriest"],
-      "deviceMin": 70, "deviceMax": 100, "spareMin": 85, "spareMax": 100, "fullChance": 60
+      "deviceMin": 70, "deviceMax": 100, "spareMin": 85, "spareMax": 100, "fullChance": 60, "wearChance": 10, "wearMin": 60, "wearMax": 100
     },
     "default": {
       "roles": [],
-      "deviceMin": 20, "deviceMax": 90, "spareMin": 70, "spareMax": 100, "fullChance": 10
+      "deviceMin": 20, "deviceMax": 90, "spareMin": 70, "spareMax": 100, "fullChance": 10, "wearChance": 40, "wearMin": 5, "wearMax": 70
     }
   },
 
@@ -78,8 +88,13 @@
     "RCR123A": 2,
     "NiMH AA": 3,
     "NiMH AAA": 2,
-    "18650": 4
+    "18650": 4,
+    "Multimeter": 4
   },
+
+  // Portable multimeter: charge (0-100) used by one reading, and Intellect skill points per reading (100 = 1 level, 0 = none).
+  "multimeterUsePercent": 2,
+  "multimeterIntellectXp": 2,
 
   // Hours to full charge for a rechargeable battery that is not in the list above.
   "chargerHoursToFull": 4,
@@ -87,6 +102,10 @@
   // true = players may use the test tools in their F12 menu ("Drain multiplier" and "DEBUG: DRAIN BATTERY").
   // Keep false for normal play, and on a shared Fika server.
   "allowClientTestSettings": false,
+
+  // true = this mod wears bots' powered devices itself, by tier (see wearChance above), replacing Component Wear's
+  // own wear on them. Devices without a durability are left alone.
+  "botDeviceWearEnabled": true,
 
   // true = extra details in the server log. Turn it on before you report a bug.
   "debugLogging": false

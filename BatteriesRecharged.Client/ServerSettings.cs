@@ -17,6 +17,8 @@ public class ClientSettings
     [JsonProperty("deadHeadsetMuffle")] public string DeadHeadsetMuffle = "Low";
     [JsonProperty("headsetPowerSwitch")] public bool HeadsetPowerSwitch = true;
     [JsonProperty("allowClientTestSettings")] public bool AllowClientTestSettings = true;
+    [JsonProperty("multimeterUsePercent")] public float MultimeterUsePercent = 2f;
+    [JsonProperty("multimeterIntellectXp")] public float MultimeterIntellectXp = 2f;
 
     /// <summary>
     /// The drain speed for YOUR gear: the server's multiplier times the F12 test multiplier (if the server allows it).
@@ -95,6 +97,9 @@ public static class Power
     public static ResourceComponent BatteryCharge(Item device) =>
         BatterySlot(device)?.ContainedItem?.GetItemComponent<ResourceComponent>();
 
+    /// <summary>Why an unpowered device doesn't switch on.</summary>
+    public static string NoPowerText(Item device) => DeviceCondition.IsBroken(device) ? "broken" : "no power";
+
     /// <summary>
     /// Can this device run? True for items without a battery slot (not ours to manage),
     /// otherwise only if a battery is inserted and has charge left.
@@ -104,6 +109,7 @@ public static class Power
         if (device == null) return true;
         var slot = BatterySlot(device);
         if (slot == null) return true;
+        if (DeviceCondition.IsBroken(device)) return false;
         var charge = slot.ContainedItem?.GetItemComponent<ResourceComponent>();
         return charge != null && charge.Value > 0.001f;
     }

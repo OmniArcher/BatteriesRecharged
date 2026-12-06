@@ -7,9 +7,8 @@ namespace BatteriesRecharged.Client;
 
 /// <summary>
 /// Better Flashlights (optional) sets every flashlight's intensity each frame. Our low battery dimming runs after it
-/// (LateUpdate), so it dims from whatever intensity is set there. Two of its settings are changed when it's installed:
-///  - Intensity: its default of 15 turns the beam's centre solid white, so the default becomes 5. A value still at 15
-///    is moved to 5 once; after that the setting is the player's.
+/// (LateUpdate) and multiplies whatever intensity it set, so its own intensity setting is kept as the full-charge value.
+/// One of its settings is changed when it's installed:
 ///  - Auto flickering: kept off and greyed out in F12, so only a low battery makes a light flicker.
 /// Only its config entries are used, through BepInEx: no reference to its DLL.
 /// </summary>
@@ -17,7 +16,6 @@ internal static class BetterFlashlightsCompat
 {
     internal const string Guid = "com.custom.flashlightmodifier";
     private const string Settings = "2. Flashlight Settings", Flicker = "4. Flickering Simulation";
-    private const float TheirIntensity = 15f, OurIntensity = 5f;
 
     internal static void Apply(ConfigFile ours)
     {
@@ -25,20 +23,7 @@ internal static class BetterFlashlightsCompat
         try
         {
             var theirs = info.Instance.Config;
-            var lowered = ours.Bind("Compatibility", "Better Flashlights intensity lowered", false,
-                new ConfigDescription("Remembers that Better Flashlights' intensity was lowered once. Untick to lower it again at the next start.",
-                    null, new ConfigurationManagerAttributes { IsAdvanced = true }));
-
-            if (theirs.TryGetEntry<float>(Settings, "Intensity", out var intensity))
-            {
-                AccessTools.Field(typeof(ConfigEntryBase), "<DefaultValue>k__BackingField")?.SetValue(intensity, OurIntensity);
-                if (!lowered.Value)
-                {
-                    if (UnityEngine.Mathf.Approximately(intensity.Value, TheirIntensity)) intensity.Value = OurIntensity;
-                    lowered.Value = true;
-                }
-            }
-            else Plugin.Log.LogWarning("Better Flashlights: its intensity setting wasn't found.");
+            theirs.TryGetEntry<float>(Settings, "Intensity", out var intensity);
 
             if (theirs.TryGetEntry<bool>(Flicker, "Enable Auto Flickering", out var flicker))
             {
@@ -48,7 +33,7 @@ internal static class BetterFlashlightsCompat
             }
             else Plugin.Log.LogWarning("Better Flashlights: its flickering setting wasn't found.");
 
-            Plugin.Log.LogInfo($"Better Flashlights found: intensity {intensity?.Value:0.##} (default now {OurIntensity}), its flickering is off.");
+            Plugin.Log.LogInfo($"Better Flashlights found: intensity {intensity?.Value.ToString("0.##") ?? "?"} (its own setting), its flickering is off.");
         }
         catch (Exception e)
         {

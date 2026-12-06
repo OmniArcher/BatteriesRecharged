@@ -38,6 +38,7 @@ public class DebugDrainPatch : ModulePatch
         "446f69514b50fb543d2cfbaf", // 18650
         "5672cb124bdc2d1a0f8b4568", // AA (vanilla)
         "5672cb304bdc2dc2088b456a", // D (vanilla)
+        Multimeter.Id,              // the multimeter (to test "NO POWER")
     };
 
     protected override MethodBase GetTargetMethod() =>

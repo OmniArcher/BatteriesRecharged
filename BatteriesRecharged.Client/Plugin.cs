@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using BatteriesRecharged.Client.Patches;
+using HarmonyLib;
 using UnityEngine;
 
 // The Fika DLL uses the plugin's internal members (log, FikaTick).
@@ -28,12 +29,16 @@ namespace BatteriesRecharged.Client;
 [BepInDependency("com.borkel.nvgmasks", BepInDependency.DependencyFlags.SoftDependency)]
 // Better Flashlights is optional: if it is installed, load after it (BetterFlashlightsCompat changes two of its settings).
 [BepInDependency(BetterFlashlightsCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+// Damageable Weapons is optional: load after it, so DamageableWeaponsCompat can patch it.
+[BepInDependency(DamageableWeaponsCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+// Aftermath is optional: load after it, so AftermathCompat can patch it.
+[BepInDependency(AftermathCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 public class Plugin : BaseUnityPlugin
 {
     // Same ID as the server mod, so it's clear they belong together.
     public const string Guid = "com.omnia.batteriesrecharged";
     public const string Name = "OmniArcher-BatteriesRecharged"; // the Forge wants "Author-ModName"
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     /// <summary>Our logger. Lines go to BepInEx\LogOutput.log (and the BepInEx console, if it's turned on).</summary>
     internal static ManualLogSource Log;
@@ -59,11 +64,17 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<bool> LightDimming;
     internal static ConfigEntry<float> LowestBrightness;
 
+    /// <summary>F12 menu settings: damaged lights and lasers, from Component Wear's condition (DeviceCondition).</summary>
+    internal static ConfigEntry<bool> DamagedDevices;
+    internal static ConfigEntry<float> DamageStart;
+    internal static ConfigEntry<float> DamageFromHits;
+
     /// <summary>F12 menu setting: "battery dead" and "no power" messages.</summary>
     internal static ConfigEntry<bool> DeadMessages;
 
     /// <summary>F12 menu setting (advanced): write test details to the log (see Verbose).</summary>
     internal static ConfigEntry<bool> VerboseLog;
+    internal static ConfigEntry<bool> TestBotLights; // advanced test: every bot weapon light counts as badly damaged
 
     /// <summary>F12 menu: hide battery charge (disposables always, rechargeables below Charging Station level 3).</summary>
     internal static ConfigEntry<bool> RealisticCharge;
@@ -89,6 +100,8 @@ public class Plugin : BaseUnityPlugin
     /// A plain delegate, so the drain loop never touches a Fika type itself.
     /// </summary>
     internal static Action<EFT.Player, float> FikaTick;
+    /// <summary>Set by the Fika DLL: a hit changed this device's condition (Fika step 4 sends it to the other players).</summary>
+    internal static Action<EFT.InventoryLogic.Item> FikaConditionChanged;
 
     /// <summary>
     /// FikaBatterySync lives in BatteriesRecharged.Fika.dll (next to this DLL), loaded here only when Fika is installed.
@@ -209,11 +222,45 @@ public class Plugin : BaseUnityPlugin
                 "How bright a light or night vision is just before its battery is empty (1 = full brightness). Flickering goes darker than this.",
                 new AcceptableValueRange<float>(0.1f, 1f)));
 
+        DamagedDevices = Config.Bind(
+            "Effects",
+            "Damaged devices",
+            true,
+            "With Component Wear: worn lights and lasers flicker like a loose contact, and a broken one (0% condition) doesn't switch on.");
+
+        BrutalRealisticOption.Bind(Config);
+
+        DamageFromHits = Config.Bind(
+            "Effects",
+            "Damage from hits",
+            1f,
+            new ConfigDescription(
+                "With Brutal Realistic: how much a bullet hit wears a light, laser, sight or night vision goggle. 1 = a 5.45 BT round takes about 16% " +
+                "of a device's condition, a 9x19 round about 6%. 0 = hits do no damage. Hits on gun parts need Damageable Weapons; hits on goggles do not.",
+                new AcceptableValueRange<float>(0f, 3f)));
+
+        DamageStart = Config.Bind(
+            "Effects",
+            "Damage effects start below",
+            0.5f,
+            new ConfigDescription(
+                "A light or laser starts to flicker below this condition (0.5 = 50%). The flicker gets worse as the condition falls.",
+                new AcceptableValueRange<float>(0.1f, 0.9f)));
+
         DeadMessages = Config.Bind(
             "Messages",
             "Battery dead messages",
             true,
             "Shows 'battery dead' when a battery runs out, and 'no power' when you switch on a device with no power.");
+
+        TestBotLights = Config.Bind(
+            "Debug",
+            "Test: bot lights count as damaged",
+            false,
+            new ConfigDescription(
+                "For testing only: every bot weapon light counts as badly damaged, so calm bots keep it off and switch it off. Needs 'Damaged devices'.",
+                null,
+                new ConfigurationManagerAttributes { IsAdvanced = true }));
 
         VerboseLog = Config.Bind(
             "Debug",
@@ -250,11 +297,14 @@ public class Plugin : BaseUnityPlugin
         new ChargingStationCellDetailsPatch().Enable();
         new ChargingStationCellRefreshPatch().Enable();
         new DebugDrainPatch().Enable();
+        new MeasurePatch().Enable(); // "MEASURE" on loose batteries, with the multimeter
+        new DropCheckPatch().Enable(); // "Drop-check" on loose batteries (Realistic battery charge)
 
         // Phase 3: no power = no switching on, and the drain loop.
         // (TogglePowerPatch is no longer used: dead goggles may be switched on, and show black instead.)
         new LightPowerPatch().Enable();
         new DeadLightBeamPatch().Enable(); // no beam without power, also on the ground
+        new BotDamagedLightOnPatch().Enable(); // calm bots don't switch on a badly damaged light (vanilla AI and SAIN)
         new LightButtonsPatch().Enable(); // Turn On / Turn Off in the right-click menu of lights, scopes and red dots
         new HeadsetButtonsPatch().Enable(); // and of headsets
         new LightButtonActivePatch().Enable();
@@ -301,6 +351,13 @@ public class Plugin : BaseUnityPlugin
 
         // Better Flashlights: a lower default intensity, and no flickering of its own.
         BetterFlashlightsCompat.Apply(Config);
+
+        // Aftermath: the batteries on its bodies are old.
+        AftermathCompat.Apply(new Harmony("batteriesrecharged.aftermath"));
+
+        // Brutal Realistic: bullet hits wear devices (gun parts through Damageable Weapons; goggles on heads by themselves).
+        DamageableWeaponsCompat.Apply(new Harmony("batteriesrecharged.hits"));
+        GoggleHits.Apply(new Harmony("batteriesrecharged.goggle.hits"));
 
         // BorkelRNVG draws its own NV picture: give it our blackout, darkening and noise too.
         if (BorkelCompat.Available)

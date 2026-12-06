@@ -40,6 +40,9 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
         foreach (var offer in pack.Offers)
             if (AddOffer(offer, pack.Id, pack)) added++;
 
+        foreach (var offer in BatteryDefinitions.MultimeterOffers)
+            if (AddOffer(offer, ItemIds.Multimeter, pack: null)) added++;
+
         return added;
     }
 
@@ -107,6 +110,10 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
                     foreach (var pack in BatteryDefinitions.Packs)
                         if (WeightOf(list, pack.LootAnchor) is { } anchorWeight)
                             changed |= AddDistribution(list, pack.Id, anchorWeight * pack.LootWeight);
+
+                    // The multimeter, where the Gas analyzer spawns (technical containers).
+                    if (WeightOf(list, ItemIds.GasAnalyzer) is { } analyzerWeight)
+                        changed |= AddDistribution(list, ItemIds.Multimeter, analyzerWeight * BatteryDefinitions.MultimeterLootWeight);
 
                     if (!changed) continue;
                     container.ItemDistribution = list;

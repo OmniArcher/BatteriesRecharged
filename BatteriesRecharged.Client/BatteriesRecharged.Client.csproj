@@ -10,10 +10,13 @@
     <RootNamespace>BatteriesRecharged.Client</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
 
     <SptDir Condition="'$(SptDir)' == ''">D:\Spt</SptDir>
     <Managed>$(SptDir)\EscapeFromTarkov_Data\Managed</Managed>
+    <!-- SPT 4.0 build: there is no patched 4.0 game on this computer, so the game DLLs come from the 4.1 install.
+         BepInEx and the SPT DLLs come from the 4.0 folder. -->
+    <Managed Condition="'$(Spt40)' == 'true'">D:\Spt\EscapeFromTarkov_Data\Managed</Managed>
     <PluginInstallDir>$(SptDir)\BepInEx\plugins\BatteriesRecharged</PluginInstallDir>
     <ModelBundle>$(MSBuildThisFileDirectory)..\Art\Unity\Bundles\batteriesrecharged.bundle</ModelBundle>
   </PropertyGroup>

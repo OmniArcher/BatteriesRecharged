@@ -27,6 +27,12 @@ public record ClientConfig
     /// <summary>May players use the F12 test tools (drain multiplier, debug drain)?</summary>
     [JsonPropertyName("allowClientTestSettings")] public bool AllowClientTestSettings { get; init; } = true;
 
+    /// <summary>Charge (0-100) the multimeter uses for one reading.</summary>
+    [JsonPropertyName("multimeterUsePercent")] public double MultimeterUsePercent { get; init; } = 2;
+
+    /// <summary>Intellect skill points for one reading (the client adds them in raid).</summary>
+    [JsonPropertyName("multimeterIntellectXp")] public double MultimeterIntellectXp { get; init; } = 2;
+
     /// <summary>The Charging Station's area type number.</summary>
     [JsonPropertyName("stationAreaType")] public int StationAreaType { get; init; } = ChargingStationArea.AreaTypeNumber;
 }
@@ -68,7 +74,8 @@ public class ClientConfigRouter(JsonUtil jsonUtil)
                 Category = kv.Value,
                 Hours = Config.DeviceRuntimeHours.TryGetValue(kv.Value, out var h) ? Math.Max(0.01, h) : 5,
             }),
-        ChargeHours = BatteryDefinitions.NewBatteries.Where(b => b.Rechargeable)
-            .ToDictionary(b => b.Id, b => Config.ChargeHoursFor(b.Id)),
+        ChargeHours = BatteryDefinitions.ChargeableIds.ToDictionary(id => id, id => Config.ChargeHoursFor(id)), // with the multimeter
+        MultimeterUsePercent = Config.MultimeterUsePercent,
+        MultimeterIntellectXp = Config.MultimeterIntellectXp,
     };
 }

@@ -83,7 +83,7 @@ public static class PowerSwitch
         {
             if (!Power.IsPowered(device))
             {
-                if (Plugin.DeadMessages.Value) NotificationManager.DisplayWarningNotification($"{device.ShortName.Localized()}: no power");
+                if (Plugin.DeadMessages.Value) NotificationManager.DisplayWarningNotification($"{device.ShortName.Localized()}: {Power.NoPowerText(device)}");
                 return;
             }
             Off.Remove(id);

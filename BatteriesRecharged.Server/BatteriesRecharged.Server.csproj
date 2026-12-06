@@ -1,7 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- SPT 4.1 runs on .NET 10, SPT 4.0 on .NET 9. -->
     <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(Spt40)' == 'true'">net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>BatteriesRecharged.Server</AssemblyName>
@@ -10,6 +12,7 @@
     <!-- Your SPT install. Change this one line if SPT ever moves. -->
     <SptDir Condition="'$(SptDir)' == ''">D:\Spt</SptDir>
     <SptRuntime>$(SptDir)\SPT_Runtime</SptRuntime>
+    <SptRuntime Condition="'$(Spt40)' == 'true'">$(SptDir)\SPT</SptRuntime>
     <ModInstallDir>$(SptRuntime)\user\mods\BatteriesRecharged</ModInstallDir>
   </PropertyGroup>
 

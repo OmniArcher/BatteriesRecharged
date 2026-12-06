@@ -105,6 +105,7 @@ public static class ScopePower
 {
     private static OpticComponentUpdater _updater;
     private static OpticSight _sight;
+    private static Item _item;   // the item of the scope you look through (set by Refresh)
     private static bool _blackedOut;
     private static bool _reapplying;
 
@@ -113,6 +114,13 @@ public static class ScopePower
     private static CameraClearFlags _savedClearFlags;
     private static Color _savedBackground;
     private static bool _savedThermal, _savedNight; // were the thermal / NV effects on before we blacked out?
+
+    /// <summary>The scope you look through now, as an item (null if none).</summary>
+    public static Item CurrentItem => _sight != null ? _item : null;
+
+    /// <summary>Is this effect component on the scope's own camera (not the main camera)?</summary>
+    public static bool IsScopeCamera(Component effect) =>
+        _updater != null && effect != null && effect.gameObject == _updater.gameObject;
 
     public static void OnScopeSetUp(OpticComponentUpdater updater, OpticSight sight)
     {
@@ -132,6 +140,7 @@ public static class ScopePower
         {
             if (_updater == null || _sight == null) return;
             var item = _sight.GetComponentInParent<SightModVisualControllers>()?.SightMod?.Item;
+            _item = item;
             var redDot = Power.IsRedDot(item);
             var powered = redDot || PowerSwitch.IsWorking(item);
 

@@ -24,8 +24,7 @@ public static class BatteryCharger
     public static TimeUtil? Time;
     public static Action<string> Log = _ => { };
 
-    private static readonly HashSet<string> Rechargeables =
-        BatteryDefinitions.NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id).ToHashSet();
+    private static readonly HashSet<string> Rechargeables = BatteryDefinitions.ChargeableIds.ToHashSet(); // with the multimeter
 
     /// <summary>
     /// Charges the batteries in the Charging Station's bays, by `seconds` worth of charging.
@@ -66,8 +65,14 @@ public class ChargerHideoutUpdatePatch : AbstractPatch
         AccessTools.Method(typeof(HideoutHelper), nameof(HideoutHelper.UpdatePlayerHideout));
 
     [PatchPrefix]
+#if SPT40 // Harmony matches arguments by name, and SPT 4.0 spells this one "sessionID"
+    public static void Prefix(MongoId sessionID)
+    {
+        var sessionId = sessionID;
+#else
     public static void Prefix(MongoId sessionId)
     {
+#endif
         try
         {
             var pmc = BatteryCharger.Profiles?.GetPmcProfile(sessionId);

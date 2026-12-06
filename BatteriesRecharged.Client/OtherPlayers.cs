@@ -98,8 +98,12 @@ public static class OtherPlayers
     public static float Brightness(Item device)
     {
         var percent = BatteriesRechargedApi.GetBatteryPercent(device);
-        if (percent < 0f || percent >= BatteriesRechargedApi.DimPercent) return 1f;
-        return BatteriesRechargedApi.GetBrightness(Mathf.Max(percent, MinPercent), BatteriesRechargedApi.Seed(device),
-            BatteriesRechargedApi.SharedTime);
+        if (percent < 0f) return 1f;
+        var seed = BatteriesRechargedApi.Seed(device);
+        var time = BatteriesRechargedApi.SharedTime;
+        var battery = percent >= BatteriesRechargedApi.DimPercent
+            ? 1f
+            : BatteriesRechargedApi.GetBrightness(Mathf.Max(percent, MinPercent), seed, time);
+        return Mathf.Min(battery, DeviceCondition.Contact(device, seed, time));
     }
 }

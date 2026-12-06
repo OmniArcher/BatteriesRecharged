@@ -62,6 +62,7 @@ public class BatteryDrainer : MonoBehaviour
     private const float ReticleRescanSeconds = 3f;
     private float _reticleTimer, _rescanTimer;
     private int _lastReticleCount = -1;
+    private bool _reticleDamaged; // a watched sight is damaged: check every frame, so its flicker is smooth
     private Player _reticlePlayer;
     private Item _reticleHands;
     private readonly List<(SightModVisualControllers Sight, CollimatorSight[] Reticles)> _sights =
@@ -80,6 +81,7 @@ public class BatteryDrainer : MonoBehaviour
             var dark = me != null && me.HealthController.IsAlive &&
                        _goggles.Any(g => !PowerSwitch.IsWorking(g)); // dead or switched off
             GoggleBlackout.Set(dark);
+            BotDamagedLights.Tick(Time.deltaTime); // calm bots switch off badly damaged lights
             LowBatteryGoggles.Set(_goggles);
             Patches.GoggleLights.Refresh();
         }
@@ -90,20 +92,21 @@ public class BatteryDrainer : MonoBehaviour
 
         _reticleTimer += Time.deltaTime;
         _rescanTimer += Time.deltaTime;
-        if (_reticleTimer < ReticleCheckSeconds) return;
-        _reticleTimer = 0f;
+        var due = _reticleTimer >= ReticleCheckSeconds;
+        if (!due && !_reticleDamaged) return;
+        if (due) _reticleTimer = 0f;
 
         try
         {
             var player = Singleton<GameWorld>.Instance?.MainPlayer;
             if (player == null) { _sights.Clear(); _reticleShown.Clear(); _reticlePlayer = null; return; }
 
-            Patches.ScopePower.Refresh(); // NV/thermal scope you're looking through: black if dead
+            if (due) Patches.ScopePower.Refresh(); // NV/thermal scope you're looking through: black if dead
 
             // Re-find the sights when the player or the weapon in hands changes, and every few seconds
             // (attachments can be swapped in raid).
             var hands = player.HandsController?.Item;
-            if (player != _reticlePlayer || hands != _reticleHands || _rescanTimer >= ReticleRescanSeconds)
+            if (due && (player != _reticlePlayer || hands != _reticleHands || _rescanTimer >= ReticleRescanSeconds))
             {
                 _reticlePlayer = player;
                 _reticleHands = hands;
@@ -129,10 +132,18 @@ public class BatteryDrainer : MonoBehaviour
                 }
             }
 
+            _reticleDamaged = false;
             foreach (var (sight, reticles) in _sights)
             {
                 if (sight == null) continue; // destroyed (weapon dropped etc.)
-                var powered = PowerSwitch.IsWorking(sight.SightMod?.Item);
+                var sightItem = sight.SightMod?.Item;
+                var powered = PowerSwitch.IsWorking(sightItem);
+                // A damaged red dot: the reticle cuts out now and then (the same loose contact as a damaged light).
+                if (powered && DeviceCondition.Severity(sightItem) > 0f)
+                {
+                    _reticleDamaged = true;
+                    powered = DeviceCondition.Contact(sightItem, BatteriesRechargedApi.Seed(sightItem), BatteriesRechargedApi.SharedTime) >= 1f;
+                }
                 foreach (var reticle in reticles)
                 {
                     if (reticle == null) continue;
@@ -193,7 +204,9 @@ public class BatteryDrainer : MonoBehaviour
             {
                 if (!settings.Devices.TryGetValue(device.TemplateId.ToString(), out var info)) continue;
                 if (!onWeapon && (info.Category == "NightVision" || info.Category == "ThermalVision")) _goggles.Add(device);
+                ReportNoSwitch(device, info.Category);
                 if (!IsOn(device, info.Category, onWeapon, inHands)) continue;
+                if (DeviceCondition.IsBroken(device)) continue; // a broken device draws nothing
 
                 var charge = Power.BatteryCharge(device);
                 if (drain && charge != null && charge.Value > 0f)
@@ -208,6 +221,33 @@ public class BatteryDrainer : MonoBehaviour
                     _warned.Remove(device.Id.ToString());
             }
         }
+    }
+
+    private static readonly HashSet<string> NoSwitchReported = new HashSet<string>(); // template IDs
+
+    /// <summary>
+    /// A device (usually from another mod) that lacks the game component its category switches with never counts as on,
+    /// so it never drains. Said once per item type, to help with bug reports.
+    /// </summary>
+    private static void ReportNoSwitch(Item device, string category)
+    {
+        bool missing;
+        switch (category)
+        {
+            case "NightVision":
+            case "ThermalVision":
+                missing = Togglable(device) == null;
+                break;
+            case "Flashlight":
+            case "TacticalCombo":
+            case "LightLaser":
+                missing = device.GetItemComponent<LightComponent>() == null;
+                break;
+            default:
+                return; // headsets, scopes and red dots use our own switch
+        }
+        if (missing && NoSwitchReported.Add(device.TemplateId.ToString()))
+            Plugin.Verbose($"{device.LocalizedName()} ({device.TemplateId}, {category}) has no on/off control we know, so it never drains.");
     }
 
     private static bool IsOn(Item device, string category, bool onWeapon, HashSet<Item> inHands)

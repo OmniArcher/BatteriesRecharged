@@ -131,7 +131,12 @@ public static class ScopeBatteryBar
     {
         var mark = new Mark { Original = original };
         var solidGreen = SolidGreenPrefixes.Any(p => name.StartsWith(p));
-        if (!Layouts.TryGetValue(name, out mark.Layout) && !solidGreen) return mark;
+        if (!Layouts.TryGetValue(name, out mark.Layout) && !solidGreen)
+        {
+            // Normal for scopes without a battery picture. For a modded thermal scope, this name is what a layout needs.
+            Plugin.Verbose($"Scope battery bar: no layout for lens texture '{name}' {original.width}x{original.height}, no bar.");
+            return mark;
+        }
 
         mark.Copy = ReadBack(original);
         mark.Pixels = mark.Copy.GetPixels32();

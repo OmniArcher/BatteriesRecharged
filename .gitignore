@@ -1,6 +1,8 @@
 # Build output
 bin/
 obj/
+bin40/
+obj40/
 
 # Editor files
 .vs/

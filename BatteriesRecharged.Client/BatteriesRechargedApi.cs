@@ -13,8 +13,9 @@ public static class BatteriesRechargedApi
     /// <summary>
     /// Goes up when something here changes in a way that other mods need to know about.
     /// 2: the flicker clock is SharedTime (UTC, the same on every computer) instead of Time.time; Seed() added.
+    /// 3: GetBrightness(Item) includes the flicker of a damaged device (Component Wear).
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>Below this charge, devices show that their battery is low.</summary>
     public const float LowPercent = 15f;
@@ -45,8 +46,11 @@ public static class BatteriesRechargedApi
     public static float GetBrightness(Item device)
     {
         var percent = GetBatteryPercent(device);
-        if (percent < 0f || percent >= DimPercent) return 1f;
-        return GetBrightness(percent, Seed(device), SharedTime);
+        if (percent < 0f) return 1f;
+        var seed = Seed(device);
+        var time = SharedTime;
+        var battery = percent >= DimPercent ? 1f : GetBrightness(percent, seed, time);
+        return Mathf.Min(battery, DeviceCondition.Contact(device, seed, time));
     }
 
     /// <summary>The flicker seed of a device: from its item id, so it's the same in every player's game.</summary>

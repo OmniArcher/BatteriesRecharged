@@ -42,7 +42,7 @@ public static class LightToggle
         var turnOn = !light.IsActive;
         if (turnOn && !Power.IsPowered(item))
         {
-            if (Plugin.DeadMessages.Value) NotificationManager.DisplayWarningNotification($"{item.ShortName.Localized()}: no power");
+            if (Plugin.DeadMessages.Value) NotificationManager.DisplayWarningNotification($"{item.ShortName.Localized()}: {Power.NoPowerText(item)}");
             return;
         }
 
@@ -267,6 +267,7 @@ public class DeadLightBeamPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(TacticalComboVisualController __instance)
     {
+        LowBatteryEffects.Seen(__instance); // bots' and dropped lights get the low battery and damage flicker too
         var light = __instance.LightMod;
         if (light == null || !light.IsActive || Power.IsPowered(light.Item)) return;
         var off = OffPart(__instance);

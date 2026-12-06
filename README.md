@@ -5,6 +5,10 @@ An SPT 4.1.x mod. Powered devices need real batteries: night vision, thermals, f
 
 It has a **client plugin** (BepInEx) and a **server mod**. You need both.
 
+**SPT 4.0.x** has its own zip (`...-SPT4.0.x.zip`) and is experimental: the server mod loads on SPT 4.0.13, but the
+client plugin has not been tested in game, and there is no Fika support. In that zip and install, read
+`SPT\user` where this file says `SPT_Runtime\user`.
+
 ## Features
 
 - Powered devices have a battery slot. Without power they do not work: a dead thermal shows a black screen, and a
@@ -18,6 +22,16 @@ It has a **client plugin** (BepInEx) and a **server mod**. You need both.
 - Low battery signs: lights and lasers fade from 30% charge and flicker below 5%, night vision gets noisy, headsets
   beep, and the battery bar in thermal scopes blinks.
 - Quick battery change in raid (default key `;`).
+- **Drop-check** (with F12 "Realistic battery charge" on): right-click a loose battery and listen. A full one gives a
+  dull thud, a flat one clatters.
+- **Portable multimeter** (Mechanic, tech loot; fits the special slots): right-click a loose battery and select
+  **MEASURE** to read its voltage and charge. Your character remembers the reading (with "Realistic battery charge",
+  the battery shows `~78%`) until the battery drains further; the Intellect skill makes this last longer and gains points
+  from each reading. The multimeter has its own charge: charge it in the Charging Station.
+- **Damaged devices** (needs Component Wear): worn lights flicker and dim, worn scopes and goggles get static and
+  brownouts, and a broken device does not work.
+- **Brutal Realistic** (F12, off by default): bullet hits wear lights, lasers, sights and goggles. Bots carry worn
+  devices too. Read the note under Settings.
 - Own 3D models for the batteries, packs and the station.
 
 ## Install
@@ -46,21 +60,44 @@ that you made before you installed the mod, then delete the two folders.
 - Server: `SPT_Runtime\user\mods\BatteriesRecharged\config.json`. Each setting has a comment. Restart the server
   after a change. Examples: drain speed, runtime hours for each device type, red dots on or off, loot amount, bot
   spare chances, charge times.
-- Client: press **F12** in game. Examples: quick change key, headset beep, light dimming, battery messages.
+- Client: press **F12** in game. Examples: quick change key, headset beep, light dimming, battery messages, damaged
+  devices, damage from hits.
+- **Brutal Realistic**: turn it on in F12, then **restart the server**. At the next start the mod switches on Component
+  Wear's Optics and TacticalDevices conditions (your Component Wear `config.json` is not changed) and gives night vision
+  and thermal goggles a condition. Gun-part hits need Damageable Weapons; goggle hits do not.
+- Bot device wear: `botDeviceWearEnabled` and `botBatteryTiers` (`wearChance`, `wearMin`, `wearMax`) in `config.json`.
 
 ## Compatibility
 
-Optional. None of these is required.
+None of the mods below is required.
+
+**Gear from other mods** needs no setup:
+
+- A powered device from an item mod (light, laser, night vision, thermal, headset, red dot) gets a battery slot and
+  uses the default battery of its type.
+- A bag, pouch or container that takes vanilla batteries also takes the new batteries and packs.
+- Bots get batteries in their devices when they are generated, whatever chose their gear. Batteries do not drain in
+  bots' devices.
 
 | Mod | Notes |
 | --- | --- |
-| Fika | **Experimental.** It has not been tested with two clients. |
+| Fika | **Experimental.** Battery charge and device condition sync to the other players. It has not been tested with two clients. |
+| Component Wear | Gives lights, lasers and scopes a condition, which this mod shows as damage. Brutal Realistic switches on its Optics and TacticalDevices parts and adds goggles. |
+| Damageable Weapons | With Brutal Realistic, hits on a gun's lights, lasers and sights wear them. |
+| SAIN | Calm bots switch off badly damaged weapon lights. |
+| APBS, ABPS | Bots from these mods get batteries. |
+| Black Division, RUAF Come Home, UNTARGH | Their bots get batteries with high charge and can carry spares. Only Black Division has been seen in a test raid. |
+| Aftermath | Batteries on its bodies are old: about 30% are missing, the others have 25% charge or less. |
+| WTT item mods, Pack 'n' Strap | Their devices and containers work as described above. |
 | BorkelRNVG | Dead and low battery effects work on its night vision. |
-| Better Flashlights | Its default intensity becomes 5 and its auto flickering is locked off. |
+| Better Flashlights | Its own intensity is kept, and a low battery dims it from there. Its auto flickering is locked off, so only a low battery makes a light flicker. |
 | Lots of Loot Redux | Battery packs spawn full. |
 
+Known limit: the battery bar inside a thermal or night vision scope shows only in the game's own scope displays. A
+scope from another mod with its own display has no bar.
+
 The client plugin talks only to your own SPT server (to read the mod's settings and, with the test tools on, to set a
-battery charge). With Fika, it sends battery charge to the other players in your raid.
+battery charge). With Fika, it sends battery charge and device condition to the other players in your raid.
 
 ## Report a bug
 

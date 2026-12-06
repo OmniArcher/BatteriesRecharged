@@ -133,6 +133,22 @@ public static class BatteryDefinitions
     /// <summary>Finds the pack definition for an item ID, or null if it isn't a pack.</summary>
     public static PackDefinition? FindPack(string itemId) => Packs.FirstOrDefault(p => p.Id == itemId);
 
+    // ---- Portable multimeter: a tool with its own charge that measures batteries (client: MEASURE) ----
+    public const string MultimeterName = "Portable multimeter";
+    public const string MultimeterShortName = "Multimeter";
+    public const string MultimeterDescription =
+        "A handheld digital multimeter with a rechargeable cell. Right-click a loose battery and select MEASURE to read its " +
+        "voltage. Each reading uses a little of its own charge. Charge it in the Charging Station.";
+    public const double MultimeterPrice = 28000;
+    public const double MultimeterLootWeight = 0.25; // compared to the Gas analyzer in the same container
+
+    public static readonly TraderOffer[] MultimeterOffers =
+        [Barter(2, 1, Pay(ItemIds.GasAnalyzer, 1), Pay(Capacitors, 1)), Cash(3, 32000, 1)];
+
+    /// <summary>Everything the Charging Station charges: the rechargeable batteries and the multimeter.</summary>
+    public static readonly string[] ChargeableIds =
+        [.. NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id), ItemIds.Multimeter];
+
     /// <summary>Existing Tarkov batteries that we turn into device batteries (they get a 0-100 charge).</summary>
     public static readonly string[] VanillaBatteries = [ItemIds.AABattery, ItemIds.DBattery];
 

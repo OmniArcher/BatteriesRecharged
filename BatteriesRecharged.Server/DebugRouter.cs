@@ -37,7 +37,7 @@ public class DebugRouter(JsonUtil jsonUtil, ProfileHelper profileHelper, ISptLog
     ])
 {
     private static readonly HashSet<string> BatteryIds =
-        [..BatteryDefinitions.NewBatteries.Select(b => b.Id), ..BatteryDefinitions.VanillaBatteries];
+        [..BatteryDefinitions.NewBatteries.Select(b => b.Id), ..BatteryDefinitions.VanillaBatteries, ItemIds.Multimeter];
 
     private static string SetCharge(ProfileHelper profiles, ISptLogger<DebugRouter> logger, MongoId sessionId, SetChargeRequest request)
     {

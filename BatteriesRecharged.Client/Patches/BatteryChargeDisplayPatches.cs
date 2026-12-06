@@ -27,7 +27,8 @@ public static class BatteryChargeDisplay
     };
 
     public static bool IsRechargeable(Item item) =>
-        item != null && ServerSettings.Get()?.ChargeHours.ContainsKey(item.TemplateId.ToString()) == true;
+        item != null && !Multimeter.Is(item) && // the multimeter charges in the station too, but it isn't a battery
+        ServerSettings.Get()?.ChargeHours.ContainsKey(item.TemplateId.ToString()) == true;
 
     public static bool IsBattery(Item item) =>
         item != null && (Disposables.Contains(item.TemplateId.ToString()) || IsRechargeable(item));
@@ -70,7 +71,9 @@ public class BatteryExaminePatch : ModulePatch
                 // Worked out each time the window draws, so the F12 setting and the station level apply at once.
                 attribute.StringValue = () => BatteryChargeDisplay.Visible(item)
                     ? BatteryChargeDisplay.Percent(charge)
-                    : BatteryChargeDisplay.Hidden(item);
+                    : BatteryMemory.Recall(item) is { } known
+                        ? $"~{Mathf.FloorToInt(known + 0.001f)}% (measured)"
+                        : BatteryChargeDisplay.Hidden(item);
                 attribute.DisplayType = () => BatteryChargeDisplay.Visible(item)
                     ? EItemAttributeDisplayType.FullBar
                     : EItemAttributeDisplayType.Compact; // no bar: the bar would give the charge away
@@ -95,12 +98,16 @@ public class BatteryCellValuePatch : ModulePatch
         try
         {
             var item = __instance.Item;
-            if (!BatteryChargeDisplay.IsBattery(item) || !__instance.Examined) return;
+            var meter = Multimeter.Is(item); // it has a screen: its own charge always shows
+            if (!meter && !BatteryChargeDisplay.IsBattery(item) || !__instance.Examined) return;
             var charge = item.GetItemComponent<ResourceComponent>();
             if (charge == null || charge.MaxResource <= 0f) return;
-            __instance.UpdateItemValue(BatteryChargeDisplay.Visible(item)
-                ? $"<color=#dadabc>{BatteryChargeDisplay.Percent(charge)}</color>"
-                : string.Empty);
+            if (meter || BatteryChargeDisplay.Visible(item))
+                __instance.UpdateItemValue($"<color=#dadabc>{BatteryChargeDisplay.Percent(charge)}</color>");
+            else
+                __instance.UpdateItemValue(BatteryMemory.Recall(item) is { } known // measured with the multimeter
+                    ? $"<color={Multimeter.Colour(known)}>~{Mathf.FloorToInt(known + 0.001f)}%</color>"
+                    : string.Empty);
         }
         catch (Exception e)
         {

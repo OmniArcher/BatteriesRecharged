@@ -69,7 +69,7 @@ public static class ChargingStationArea
 
     /// <summary>Only rechargeable batteries fit in the bays.</summary>
     private static List<string> SlotFilter =>
-        BatteryDefinitions.NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id).ToList();
+        BatteryDefinitions.ChargeableIds.ToList(); // rechargeable batteries and the multimeter
 
     public static void AddToDatabase(HideoutTable hideout, LocaleTable locales, Action<string> log)
     {

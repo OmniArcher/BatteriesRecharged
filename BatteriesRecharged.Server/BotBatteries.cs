@@ -1,77 +1,165 @@
 using System.Reflection;
 using HarmonyLib;
 using SPTarkov.Reflection.Patching;
+#if SPT40
+using SPTarkov.Server.Core.Generators;
+#else
+using SPTarkov.Server.Core.Generators.Bot;
+#endif
 using SPTarkov.Server.Core.Generators.Loot;
 using SPTarkov.Server.Core.Helpers.Bot;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Bots;
-using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace BatteriesRecharged.Server;
 
 /// <summary>
 /// Makes bots spawn with batteries in their powered devices.
 ///
-/// SPT fills a bot's gear slots using two things per bot type:
-///  - a "mod pool": for each item, which items can go in each of its slots
-///  - spawn chances: for each slot name, the % chance it gets filled
-/// Our new "mod_battery" slot isn't in either, so we add it to both.
+/// After SPT has built a bot's whole inventory, every device with an empty battery slot gets one roll of
+/// botDeviceBatteryChance. This works on the finished items, not on the bot files, so it also covers gear chosen by
+/// loadout mods, spawn mods and weapon presets.
 /// </summary>
-public static class BotBatteries
+public class BotDeviceFillPatch : AbstractPatch
 {
-    /// <summary>Returns how many bot types were changed.</summary>
-    public static int Apply(BotTable bots, IReadOnlyDictionary<string, string[]> slottedDevices, ModConfig config)
+    internal static ModConfig Config = new();
+    internal static IReadOnlyDictionary<string, string[]> Devices = new Dictionary<string, string[]>(); // device ID → batteries that fit
+    internal static Action<string>? Log; // only with debugLogging
+
+    protected override MethodBase? GetTargetMethod() =>
+        AccessTools.Method(typeof(BotInventoryGenerator), nameof(BotInventoryGenerator.GenerateInventory));
+
+    // Inventories this class has already filled (by list reference), so the later hook (BotFinishedPatch) does not roll twice.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<List<Item>, object> Done = new();
+
+    [PatchPostfix]
+    public static void Postfix(BotGenerationDetails botGenerationDetails, BotBaseInventory __result)
     {
-        var changedTypes = 0;
-        foreach (var bot in bots.Types.Values)
+        if (__result?.Items is not { } items) return;
+        Done.AddOrUpdate(items, true);
+        Fill(botGenerationDetails.RoleLowercase, items);
+    }
+
+    /// <summary>
+    /// The same fill for a bot that is finished: every bot that SPT sends to the game passes BotController, whatever
+    /// generator a loadout mod used for its inventory. Only inventories this class has not seen yet are filled.
+    /// Returns false if the inventory was filled before.
+    /// </summary>
+    internal static bool FillOnce(string? role, List<Item>? items)
+    {
+        if (items is null || Done.TryGetValue(items, out _)) return false;
+        Done.AddOrUpdate(items, true);
+        Fill(role ?? "", items);
+        return true;
+    }
+
+    private static void Fill(string role, List<Item> items)
+    {
+        var filled = items.Where(i => i.SlotId == BatteriesRechargedMod.BatterySlotName)
+            .Select(i => i.ParentId).ToHashSet();
+        var batteries = new List<Item>();
+        var empty = 0;
+        foreach (var device in items)
         {
-            var inventory = bot?.BotInventory;
-            if (inventory?.Mods is null) continue;
+            if (!Devices.TryGetValue(device.Template.ToString(), out var fits)) continue;
+            if (filled.Contains(device.Id.ToString())) continue;
+            empty++;
+            if (Random.Shared.NextDouble() * 100 >= Config.BotDeviceBatteryChance) continue;
 
-            // Every item this bot type could carry: equipment it can wear, plus anything in its mod pools.
-            var carried = new HashSet<string>();
-            if (inventory.Equipment is not null)
-                foreach (var pool in inventory.Equipment.Values)
-                    foreach (var tpl in pool.Keys) carried.Add(tpl);
-            foreach (var (parent, slots) in inventory.Mods)
+            var options = BotBatteriesFor(fits);
+            batteries.Add(new Item
             {
-                carried.Add(parent);
-                foreach (var options in slots.Values)
-                    foreach (var tpl in options) carried.Add(tpl);
-            }
-
-            var added = 0;
-            foreach (var tpl in carried)
-            {
-                if (!slottedDevices.TryGetValue(tpl, out var batteries)) continue;
-                var deviceId = new MongoId(tpl);
-                if (!inventory.Mods.TryGetValue(deviceId, out var slotPool))
-                    inventory.Mods[deviceId] = slotPool = new Dictionary<string, HashSet<MongoId>>();
-                slotPool[BatteriesRechargedMod.BatterySlotName] = BotBatteriesFor(batteries).Select(id => new MongoId(id)).ToHashSet();
-                added++;
-            }
-
-            if (bot!.BotChances is { } chances)
-            {
-                chances.EquipmentModsChances ??= new Dictionary<string, double>();
-                chances.WeaponModsChances ??= new Dictionary<string, double>();
-                chances.EquipmentModsChances[BatteriesRechargedMod.BatterySlotName] = config.BotDeviceBatteryChance; // NVGs, headsets
-                chances.WeaponModsChances[BatteriesRechargedMod.BatterySlotName] = config.BotDeviceBatteryChance;    // lights, lasers, sights
-            }
-
-            if (added > 0) changedTypes++;
+                Id = new MongoId(),
+                Template = options[Random.Shared.Next(options.Length)],
+                ParentId = device.Id.ToString(),
+                SlotId = BatteriesRechargedMod.BatterySlotName,
+                Upd = new Upd { Resource = BotBatteryChargePatch.RollCharge(role, spare: false) },
+            });
         }
-        return changedTypes;
+
+        items.AddRange(batteries);
+        if (empty > 0) Log?.Invoke($"Bot devices: {role}, filled {batteries.Count} of {empty}.");
     }
 
     /// <summary>Bots use disposable batteries, unless a device only takes rechargeables (like 18650 lights).</summary>
-    private static IEnumerable<string> BotBatteriesFor(string[] fits)
+    private static string[] BotBatteriesFor(string[] fits)
     {
         var rechargeable = BatteryDefinitions.NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id).ToHashSet();
         var disposable = fits.Where(id => !rechargeable.Contains(id)).ToArray();
         return disposable.Length > 0 ? disposable : fits;
+    }
+}
+
+/// <summary>
+/// A headset's only slot is our battery slot. SPT tries to fill that slot when it equips a bot, finds no list of
+/// mods for it and logs "lacks a mod slot pool" every time. BotDeviceFillPatch fills the slot, so SPT can skip it.
+/// </summary>
+public class BotBatteryOnlySlotPatch : AbstractPatch
+{
+    protected override MethodBase? GetTargetMethod() =>
+        AccessTools.Method(typeof(BotEquipmentModGenerator), nameof(BotEquipmentModGenerator.GenerateModsForEquipment));
+
+    [PatchPrefix]
+    public static bool Prefix(List<Item> equipment, TemplateItem parentTemplate, GenerateEquipmentProperties settings,
+        ref List<Item> __result)
+    {
+        if (!OnlyOurSlot(parentTemplate, settings.ModPool)) return true;
+        __result = equipment;
+        return false;
+    }
+
+    /// <summary>True if the bot has no mod list for this item and the item's only slot is our battery slot.</summary>
+    internal static bool OnlyOurSlot(TemplateItem template, Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>? pool) =>
+        pool is not null && !pool.ContainsKey(template.Id) &&
+        template.Properties?.Slots?.All(s => s.Name == BatteriesRechargedMod.BatterySlotName) == true;
+}
+
+/// <summary>
+/// The same skip for Progressive Bot System (APBS), which has its own copy of SPT's generator.
+/// Found by name, so the mod works without APBS.
+/// </summary>
+public class ApbsBotBatteryOnlySlotPatch : AbstractPatch
+{
+    private const string Generator = "ProgressiveBotSystem.Generators.CustomBotEquipmentModGenerator";
+
+    internal static MethodBase? Target =>
+        AccessTools.TypeByName(Generator) is { } type ? AccessTools.Method(type, "GenerateModsForEquipment") : null;
+
+    protected override MethodBase? GetTargetMethod() => Target;
+
+    // APBS's settings type isn't referenced, so its ModPool is read by reflection.
+    [PatchPrefix]
+    public static bool Prefix(List<Item> equipment, TemplateItem parentTemplate, object settings, ref List<Item> __result)
+    {
+        var pool = Traverse.Create(settings).Property("ModPool").GetValue() as Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>;
+        if (!BotBatteryOnlySlotPatch.OnlyOurSlot(parentTemplate, pool)) return true;
+        __result = equipment;
+        return false;
+    }
+}
+
+/// <summary>
+/// The last point every bot passes before SPT sends it to the game (BotController.TryGenerateSingleBot). Here we
+/// catch bots whose inventory a loadout mod built without BotInventoryGenerator: devices still get batteries.
+/// Arguments are read by position and type, so the patch survives a renamed parameter (4.0 and 4.1).
+/// </summary>
+public class BotFinishedPatch : AbstractPatch
+{
+    internal static MethodBase? Target =>
+        AccessTools.Method(typeof(SPTarkov.Server.Core.Controllers.BotController), "TryGenerateSingleBot");
+
+    protected override MethodBase? GetTargetMethod() => Target;
+
+    [PatchPostfix]
+    public static void Postfix(object[] __args, BotBase? __result)
+    {
+        if (__result?.Inventory?.Items is not { } items) return;
+        var details = __args.OfType<BotGenerationDetails>().FirstOrDefault();
+        var role = details?.RoleLowercase ?? __result.Info?.Settings?.Role?.ToLowerInvariant();
+        BotDeviceFillPatch.FillOnce(role, items);
+        BotDeviceWear.Apply(role, items);
     }
 }
 
@@ -167,15 +255,17 @@ public class BotBatteryChargePatch : AbstractPatch
 /// </summary>
 public class BotBatteryLootPatch : AbstractPatch
 {
-    private static readonly HashSet<string> Roles =
-        new(["assault", "assaultGroup", "cursedAssault", "marksman", "pmcBEAR", "pmcUSEC", "pmcBot"], StringComparer.OrdinalIgnoreCase);
-
     internal static ModConfig Config = new();
     internal static BotGeneratorHelper? Helper;
     internal static Action<string>? Log; // only with debugLogging
 
     private static bool IsBoss(string role) =>
         role.StartsWith("boss", StringComparison.OrdinalIgnoreCase) || role.Equals("sectantPriest", StringComparison.OrdinalIgnoreCase);
+
+    private static bool CarriesSpares(string role) =>
+        Config.BotSpareBatteryRoles?.Any(p => p.EndsWith('*')
+            ? role.StartsWith(p[..^1], StringComparison.OrdinalIgnoreCase)
+            : role.Equals(p, StringComparison.OrdinalIgnoreCase)) == true;
 
     protected override MethodBase? GetTargetMethod() =>
         AccessTools.Method(typeof(BotLootGenerator), nameof(BotLootGenerator.GenerateLoot));
@@ -188,7 +278,8 @@ public class BotBatteryLootPatch : AbstractPatch
         var role = botGenerationDetails.RoleLowercase;
         if (Helper is null || role is null) return;
         var boss = IsBoss(role);
-        if (!boss && !Roles.Contains(role)) return;
+        // Some spawn mods give PMCs other role names, so the PMC flag counts too.
+        if (!boss && !botGenerationDetails.IsPmc && !CarriesSpares(role)) return;
 
         if (Rolled(Config.BotPocketBatteryChance))
         {
@@ -247,4 +338,20 @@ public class BotBatteryLootPatch : AbstractPatch
             if ((roll -= weight(option)) < 0) return option;
         return options[^1];
     }
+}
+
+/// <summary>
+/// Progressive Bot System (APBS) builds bot loot with its own generator, so SPT's GenerateLoot never runs for its bots.
+/// Found by name: does nothing without that mod.
+/// </summary>
+public class ApbsBotBatteryLootPatch : AbstractPatch
+{
+    internal static MethodBase? Target =>
+        AccessTools.TypeByName("ProgressiveBotSystem.Generators.CustomBotLootGenerator") is { } type ? AccessTools.Method(type, "GenerateLoot") : null;
+
+    protected override MethodBase? GetTargetMethod() => Target;
+
+    [PatchPostfix]
+    public static void Postfix(MongoId botId, BotGenerationDetails botGenerationDetails, BotBaseInventory botInventory) =>
+        BotBatteryLootPatch.Postfix(botId, botGenerationDetails, botInventory);
 }

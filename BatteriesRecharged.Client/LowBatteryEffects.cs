@@ -14,7 +14,8 @@ namespace BatteriesRecharged.Client;
 /// <summary>
 /// Lights and lasers get dimmer when their battery is low, and flicker just before it's empty (the numbers are in
 /// BatteriesRechargedApi). On your screen: your helmet's lights and those on the weapon in your hands, and in Fika
-/// also the other human players' lights (their charge is simulated by OtherPlayers).
+/// also the other human players' lights (their charge is simulated by OtherPlayers). Also bots' lights and switched-on
+/// lights on the ground near you (NearbyMeters): they use their item's own battery and condition.
 ///
 /// The other low battery signs are elsewhere: goggles' noise (LowBatteryGoggles), the headset's beep (LowBatteryBeep)
 /// and the blinking battery in thermal scopes (ScopeBatteryBar).
@@ -24,6 +25,15 @@ public class LowBatteryEffects : MonoBehaviour
     private const float RescanSeconds = 1f;
     private const float LowestRange = 0.25f; // the part of its range a beam keeps as the brightness nears 0
     private const float ReportSeconds = 2f;  // "Debug logging": how often a dimmed light is written to the log
+    private const float NearbyMeters = 75f;  // bots' and dropped lights farther away are left alone
+
+    /// <summary>Every light model the game has drawn (DeadLightBeamPatch). Models are pooled, so the set stays small.</summary>
+    private static readonly HashSet<TacticalComboVisualController> _seen = new HashSet<TacticalComboVisualController>();
+
+    internal static void Seen(TacticalComboVisualController controller)
+    {
+        if (controller != null) _seen.Add(controller);
+    }
 
     private static readonly AccessTools.FieldRef<Player, IEnumerable<TacticalComboVisualController>> HelmetLights =
         AccessTools.FieldRefAccess<Player, IEnumerable<TacticalComboVisualController>>("_helmetLightControllers");
@@ -34,6 +44,7 @@ public class LowBatteryEffects : MonoBehaviour
         public Light[] Lights;
         public LaserBeam[] Lasers;
         public bool OtherPlayer; // another player's light: see OtherPlayers.Brightness
+        public bool Nearby;      // a bot's light or one on the ground (for the log only)
     }
 
     /// <summary>A brightness we've changed: what it was, and what we made it.</summary>
@@ -100,7 +111,10 @@ public class LowBatteryEffects : MonoBehaviour
                     l.range = Apply(_ranges, l, range, reach);
                     if (!report || brightness >= 1f || !l.isActiveAndEnabled) continue;
                     Plugin.Verbose($"Low battery light '{l.name}' of {light.Item.ShortName.Localized()} at {BatteriesRechargedApi.GetBatteryPercent(light.Item):0.#}%: " +
-                                   $"brightness {brightness:0.##}, intensity {intensity:0.##} -> {l.intensity:0.##}, range {range:0.#} -> {l.range:0.#}.");
+                                   (DeviceCondition.HasCondition(light.Item)
+                               ? $"condition {DeviceCondition.Condition(light.Item):P0}, contact {DeviceCondition.Contact(light.Item, BatteriesRechargedApi.Seed(light.Item), BatteriesRechargedApi.SharedTime):0.##}, "
+                               : "") +
+                           $"brightness {brightness:0.##}, intensity {intensity:0.##} -> {l.intensity:0.##}, range {range:0.#} -> {l.range:0.#}.");
                     _reported = l;
                 }
                 foreach (var l in beam.Lasers)
@@ -127,12 +141,20 @@ public class LowBatteryEffects : MonoBehaviour
             // Fika: the other human players' lights, as you see them (their whole body, and their hands object).
             foreach (var other in OtherPlayers.Humans(Singleton<GameWorld>.Instance))
                 AddBeams(HelmetLights(other), other.HandsController?.ControllerGameObject, other.gameObject, otherPlayer: true);
+            // Bots' lights and lights on the ground: every other switched-on light near you. Their item has its own
+            // battery and condition, so no simulation is needed.
+            _seen.RemoveWhere(c => c == null);
+            var here = player.Position;
+            AddBeams(_seen.Where(c => c.gameObject.activeInHierarchy && c.LightMod != null && c.LightMod.IsActive
+                                      && (c.transform.position - here).sqrMagnitude <= NearbyMeters * NearbyMeters),
+                     null, null, otherPlayer: false, nearby: true);
         }
 
         // Log the list when it changes, so a mix-up between devices shows in LogOutput.log.
         var summary = string.Join("; ", _beams.Select(b =>
-            $"{(b.OtherPlayer ? "other player's " : "")}{b.Controller.LightMod?.Item?.ShortName.Localized() ?? "?"} ({b.Controller.name}): " +
-            $"{b.Lights.Length} lights, {b.Lasers.Length} lasers"));
+            $"{(b.OtherPlayer ? "other player's " : b.Nearby ? "nearby " : "")}{b.Controller.LightMod?.Item?.ShortName.Localized() ?? "?"} ({b.Controller.name}): " +
+            $"{b.Lights.Length} lights, {b.Lasers.Length} lasers" +
+            (DeviceCondition.HasCondition(b.Controller.LightMod?.Item) ? $", condition {DeviceCondition.Condition(b.Controller.LightMod.Item):P0}" : "")));
         if (summary != _lastSummary)
         {
             _lastSummary = summary;
@@ -157,7 +179,7 @@ public class LowBatteryEffects : MonoBehaviour
     }
 
     /// <summary>Adds a beam for every light controller found in these places (each controller once).</summary>
-    private void AddBeams(IEnumerable<TacticalComboVisualController> helmet, GameObject handsObject, GameObject body, bool otherPlayer)
+    private void AddBeams(IEnumerable<TacticalComboVisualController> helmet, GameObject handsObject, GameObject body, bool otherPlayer, bool nearby = false)
     {
         var controllers = new List<TacticalComboVisualController>(helmet ?? Enumerable.Empty<TacticalComboVisualController>());
         if (handsObject != null) controllers.AddRange(handsObject.GetComponentsInChildren<TacticalComboVisualController>(includeInactive: true));
@@ -175,6 +197,7 @@ public class LowBatteryEffects : MonoBehaviour
                 Lights = controller.GetComponentsInChildren<Light>(includeInactive: true).Where(l => l.name != "laserBeamLight" && Own(l)).ToArray(),
                 Lasers = controller.GetComponentsInChildren<LaserBeam>(includeInactive: true).Where(Own).ToArray(),
                 OtherPlayer = otherPlayer,
+                Nearby = nearby,
             });
         }
     }

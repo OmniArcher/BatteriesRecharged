@@ -109,7 +109,7 @@ public class PowerExaminePatch : ModulePatch
     private static string PowerText(Item item)
     {
         var on = PowerState.SwitchPosition(item) == true;
-        if (!Power.IsPowered(item)) return on ? "<color=#ff4433>ON (NO POWER)</color>" : "<color=#ff4433>OFF (NO POWER)</color>";
+        if (!Power.IsPowered(item)) return $"<color=#ff4433>{(on ? "ON" : "OFF")} ({Power.NoPowerText(item).ToUpperInvariant()})</color>";
         return on ? "<color=#5fd35f>ON</color>" : "<color=#a0a0a0>OFF</color>";
     }
 
