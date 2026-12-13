@@ -13,6 +13,8 @@ using UnityEngine;
 
 // The Fika DLL uses the plugin's internal members (log, FikaTick).
 [assembly: InternalsVisibleTo("BatteriesRecharged.Fika")]
+// The That's Lit DLL uses the plugin's internal members (log, ConfigurationManagerAttributes).
+[assembly: InternalsVisibleTo("BatteriesRecharged.ThatsLit")]
 
 namespace BatteriesRecharged.Client;
 
@@ -34,18 +36,29 @@ namespace BatteriesRecharged.Client;
 [BepInDependency(DamageableWeaponsCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 // Aftermath is optional: load after it, so AftermathCompat can patch it.
 [BepInDependency(AftermathCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+// M&IT is optional: load after it, so MitCompat can find its types and patch them.
+[BepInDependency(MitCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+// S&M PRT is optional: load after it, so PrtCompat can find its plugin and patch it.
+[BepInDependency(PrtCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+// That's Lit is optional: load after it, so the That's Lit part (BatteriesRecharged.ThatsLit.dll) can patch it.
+[BepInDependency(Plugin.ThatsLitGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public class Plugin : BaseUnityPlugin
 {
+    internal const string ThatsLitGuid = "bastudio.thatslit";
+
     // Same ID as the server mod, so it's clear they belong together.
     public const string Guid = "com.omnia.batteriesrecharged";
     public const string Name = "OmniArcher-BatteriesRecharged"; // the Forge wants "Author-ModName"
-    public const string Version = "1.1.1";
+    public const string Version = "1.2.0";
 
     /// <summary>Our logger. Lines go to BepInEx\LogOutput.log (and the BepInEx console, if it's turned on).</summary>
     internal static ManualLogSource Log;
 
     /// <summary>F12 menu setting: show "DEBUG: DRAIN BATTERY" when right-clicking a battery.</summary>
     internal static ConfigEntry<bool> DebugDrainOption;
+
+    /// <summary>F12 test (advanced): bots whose night vision is on flip it up 1-2 s later, as if it had died.</summary>
+    internal static ConfigEntry<bool> TestBotNvgDead;
 
     /// <summary>F12 menu setting (advanced): multiplies the server's drain multiplier, for testing.</summary>
     internal static ConfigEntry<float> TestDrainMultiplier;
@@ -70,6 +83,9 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<float> DamageStart;
     internal static ConfigEntry<float> DamageFromHits;
 
+    /// <summary>F12 menu setting: bots with dead night vision flip it up (BotDeadGoggles).</summary>
+    internal static ConfigEntry<bool> BotFlipDeadNvg;
+
     /// <summary>F12 menu setting: "battery dead" and "no power" messages.</summary>
     internal static ConfigEntry<bool> DeadMessages;
 
@@ -87,8 +103,11 @@ public class Plugin : BaseUnityPlugin
     internal static bool ChargeHidden =>
         RealisticCharge.Value && !(DebugShowCharge.Value && ServerSettings.Get()?.AllowClientTestSettings == true);
 
-    /// <summary>F12 menu settings (advanced): where the Charging Station stands in the hideout (ChargingStationScenePatch).</summary>
-    internal static ConfigEntry<float> StationOffsetX, StationOffsetY, StationOffsetZ, StationTurn;
+    /// <summary>Where the Charging Station stands in the hideout (ChargingStationScenePatch).</summary>
+    internal static readonly StationPlacement StationOffsetX = new(2f), StationOffsetY = new(-0.55f), StationOffsetZ = new(-4.8f), StationTurn = new(180f);
+
+    /// <summary>A fixed number (not an F12 setting): where the Charging Station stands is not for players to change.</summary>
+    internal sealed class StationPlacement { public readonly float Value; public StationPlacement(float value) { Value = value; } }
 
     /// <summary>Writes a test detail to the log, only when "Debug logging" is on.</summary>
     internal static void Verbose(string message)
@@ -122,19 +141,24 @@ public class Plugin : BaseUnityPlugin
         }
     }
 
-    private ConfigEntry<float> BindPlacement(string key, float value, float min, float max, int order)
+    /// <summary>
+    /// The That's Lit part lives in BatteriesRecharged.ThatsLit.dll (next to this DLL), loaded here only when That's Lit
+    /// is installed, for the same reason as the Fika DLL: its types need That's Lit's assembly.
+    /// </summary>
+    private void InitThatsLit()
     {
-        var entry = Config.Bind(
-            "Hideout placement",
-            key,
-            value,
-            new ConfigDescription(
-                "Moves the Charging Station in the hideout, live, from the Intelligence Center's spot (world axes).",
-                new AcceptableValueRange<float>(min, max),
-                new ConfigurationManagerAttributes { IsAdvanced = true, Order = order }));
-        entry.SettingChanged += (_, __) => ChargingStationScenePatch.ApplyPlacement();
-        return entry;
+        try
+        {
+            var path = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "BatteriesRecharged.ThatsLit.dll");
+            Assembly.LoadFrom(path).GetType("BatteriesRecharged.Client.ThatsLitSupport", true)
+                .GetMethod("Init").Invoke(null, new object[] { Config });
+        }
+        catch (Exception e)
+        {
+            Log.LogWarning($"That's Lit found, but its support could not start (different That's Lit version, or BatteriesRecharged.ThatsLit.dll missing): {e.GetBaseException().Message}");
+        }
     }
+
 
     private void Awake()
     {
@@ -229,6 +253,12 @@ public class Plugin : BaseUnityPlugin
             true,
             "With Component Wear: worn lights and lasers flicker like a loose contact, and a broken one (0% condition) doesn't switch on.");
 
+        BotFlipDeadNvg = Config.Bind(
+            "Effects",
+            "Bots flip up dead night vision",
+            true,
+            "A bot whose night vision has no power (empty battery or broken) notices after 1-2 seconds, flips it up, and doesn't flip it down again.");
+
         BrutalRealisticOption.Bind(Config);
 
         DamageFromHits = Config.Bind(
@@ -263,6 +293,15 @@ public class Plugin : BaseUnityPlugin
                 null,
                 new ConfigurationManagerAttributes { IsAdvanced = true }));
 
+        TestBotNvgDead = Config.Bind(
+            "Debug",
+            "Test: bot night vision dies",
+            false,
+            new ConfigDescription(
+                "For testing only: a bot that switches its night vision on flips it up again 1-2 seconds later, as if the battery had died. Needs 'Bots flip up dead night vision'.",
+                null,
+                new ConfigurationManagerAttributes { IsAdvanced = true }));
+
         VerboseLog = Config.Bind(
             "Debug",
             "Debug logging",
@@ -280,12 +319,6 @@ public class Plugin : BaseUnityPlugin
             "Off: a battery shows its charge as a percentage. On: you can't see how full a battery is. Disposable " +
             "batteries never show it; rechargeable ones show it only when your Charging Station is at level 3.");
 
-        // Charging Station placement: an offset from the Intelligence Center, applied live in the hideout.
-        // The defaults are the spot the user chose (2026-12-03): between the BTC farm and the water collector.
-        StationOffsetX = BindPlacement("Station offset X (m)", 2f, -40f, 40f, 4);
-        StationOffsetY = BindPlacement("Station offset Y (m, up)", -0.55f, -5f, 5f, 3);
-        StationOffsetZ = BindPlacement("Station offset Z (m)", -4.8f, -40f, 40f, 2);
-        StationTurn = BindPlacement("Station turn (degrees)", 180f, -180f, 180f, 1);
 
         // Patches: each one hooks a method in the game's code. Enable() switches it on.
         new ChargingStationTemplatePatch().Enable();
@@ -297,6 +330,8 @@ public class Plugin : BaseUnityPlugin
         new ChargingStationPickEmptyPatch().Enable();
         new ChargingStationCellDetailsPatch().Enable();
         new ChargingStationCellRefreshPatch().Enable();
+        TestKitOption.Bind(Config);
+        DebugNvgBot.Bind(Config);
         new DebugDrainPatch().Enable();
         new MeasurePatch().Enable(); // "MEASURE" on loose batteries, with the multimeter
         new DropCheckPatch().Enable(); // "Drop-check" on loose batteries (Realistic battery charge)
@@ -306,6 +341,7 @@ public class Plugin : BaseUnityPlugin
         new LightPowerPatch().Enable();
         new DeadLightBeamPatch().Enable(); // no beam without power, also on the ground
         new BotDamagedLightOnPatch().Enable(); // calm bots don't switch on a badly damaged light (vanilla AI and SAIN)
+        new BotNightVisionSwitchOnPatch().Enable(); // bots don't flip dead night vision down again
         new LightButtonsPatch().Enable(); // Turn On / Turn Off in the right-click menu of lights, scopes and red dots
         new HeadsetButtonsPatch().Enable(); // and of headsets
         new LightButtonActivePatch().Enable();
@@ -359,6 +395,15 @@ public class Plugin : BaseUnityPlugin
         // Brutal Realistic: bullet hits wear devices (gun parts through Damageable Weapons; goggles on heads by themselves).
         DamageableWeaponsCompat.Apply(new Harmony("batteriesrecharged.hits"));
         GoggleHits.Apply(new Harmony("batteriesrecharged.goggle.hits"));
+
+        // That's Lit: your lights and lasers count less with a low battery or wear.
+        if (Chainloader.PluginInfos.ContainsKey(ThatsLitGuid)) InitThatsLit();
+
+        // M&IT draws its own stash, inventory and menus: add our menu entries and charge badges there.
+        MitCompat.Apply(new Harmony("batteriesrecharged.mit"));
+
+        // S&M PRT: its radios take our batteries, drain while switched on, and switch off when the battery is dead.
+        PrtCompat.Apply(new Harmony("batteriesrecharged.prt"));
 
         // BorkelRNVG draws its own NV picture: give it our blackout, darkening and noise too.
         if (BorkelCompat.Available)

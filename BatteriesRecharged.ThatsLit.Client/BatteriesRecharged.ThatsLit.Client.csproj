@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The That's Lit part of the client plugin, in its own DLL. The main plugin loads it only when That's Lit is installed.
+    It must stay separate: it uses That's Lit's own types, and a DLL with types that need a missing assembly breaks
+    the game's JSON converters (same reason as the Fika DLL).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>BatteriesRecharged.ThatsLit</AssemblyName>
+    <RootNamespace>BatteriesRecharged.Client</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>1.2.0</Version>
+
+    <SptDir Condition="'$(SptDir)' == ''">D:\Spt</SptDir>
+    <Managed>$(SptDir)\EscapeFromTarkov_Data\Managed</Managed>
+    <PluginInstallDir>$(SptDir)\BepInEx\plugins\BatteriesRecharged</PluginInstallDir>
+    <ThatsLitDll>$(SptDir)\BepInEx\plugins\ThatsLit\ThatsLit.Core.dll</ThatsLitDll>
+    <!-- Without That's Lit in this SPT folder there is nothing to build against: an empty DLL, never loaded. -->
+    <EnableDefaultCompileItems Condition="!Exists('$(ThatsLitDll)')">false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BatteriesRecharged.Client\BatteriesRecharged.Client.csproj" Private="false" />
+    <Reference Include="$(ThatsLitDll)" Private="false" Condition="Exists('$(ThatsLitDll)')" />
+    <Reference Include="$(SptDir)\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="$(SptDir)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\Comfort*.dll" Private="false" />
+    <Reference Include="$(Managed)\Sirenix*.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
+    <Reference Include="$(Managed)\ItemComponent.Types.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToGame" AfterTargets="Build" Condition="Exists('$(ThatsLitDll)')">
+    <MakeDir Directories="$(PluginInstallDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginInstallDir)" />
+  </Target>
+
+</Project>

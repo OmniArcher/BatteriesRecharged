@@ -82,6 +82,8 @@ public class BatteryDrainer : MonoBehaviour
                        _goggles.Any(g => !PowerSwitch.IsWorking(g)); // dead or switched off
             GoggleBlackout.Set(dark);
             BotDamagedLights.Tick(Time.deltaTime); // calm bots switch off badly damaged lights
+            BotDeadGoggles.Tick(Time.deltaTime);
+            DebugNvgBot.Tick(); // bots flip up dead night vision
             LowBatteryGoggles.Set(_goggles);
             Patches.GoggleLights.Refresh();
         }
@@ -220,6 +222,71 @@ public class BatteryDrainer : MonoBehaviour
                 else
                     _warned.Remove(device.Id.ToString());
             }
+        }
+
+        DrainExtraDevices(player, settings, seconds, drain, inHands);
+        DrainRadio(settings, seconds, drain);
+    }
+
+    /// <summary>
+    /// The S&amp;M PRT radio that is switched on (PrtCompat). It can sit in a pocket or a special slot, which the worn
+    /// slots above don't cover. At 0% PRT itself switches it off and says so, so we don't warn a second time.
+    /// </summary>
+    private void DrainRadio(ClientSettings settings, float seconds, bool drain)
+    {
+        var radio = PrtCompat.ActiveRadio();
+        if (radio == null || !settings.Devices.TryGetValue(radio.TemplateId.ToString(), out var info)) return;
+        if (DeviceCondition.IsBroken(radio)) return;
+
+        var charge = Power.BatteryCharge(radio);
+        if (drain && charge != null && charge.Value > 0f)
+        {
+            var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.Drain;
+            charge.Value = Mathf.Max(0f, charge.Value - seconds * perSecond);
+            if (charge.Value <= 0.001f) Plugin.Verbose($"{radio.LocalizedName()} has no power (S&M PRT switches it off).");
+        }
+    }
+
+    /// <summary>Devices another mod holds outside our slots (BatteriesRechargedApi.ExtraActiveDevices) drain like a worn flashlight.</summary>
+    private void DrainExtraDevices(Player player, ClientSettings settings, float seconds, bool drain, HashSet<Item> inHands)
+    {
+        var source = BatteriesRechargedApi.ExtraActiveDevices;
+        if (source == null) return;
+        IEnumerable<Item> extra;
+        try { extra = source(player); }
+        catch (Exception e)
+        {
+            Plugin.Verbose($"ExtraActiveDevices threw: {e.Message}");
+            return;
+        }
+        if (extra == null) return;
+
+        foreach (var device in extra.Distinct())
+        {
+            if (device == null || !settings.Devices.TryGetValue(device.TemplateId.ToString(), out var info)) continue;
+            if (!IsOn(device, info.Category, onWeapon: false, inHands)) continue;
+            if (DeviceCondition.IsBroken(device)) continue;
+
+            var charge = Power.BatteryCharge(device);
+            if (drain && charge != null && charge.Value > 0f)
+            {
+                var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.Drain;
+                charge.Value = Mathf.Max(0f, charge.Value - seconds * perSecond);
+            }
+
+            if (charge == null || charge.Value <= 0.001f)
+            {
+                var custom = BatteriesRechargedApi.ExtraDevicePowerOff;
+                if (custom != null)
+                {
+                    try { custom(device); }
+                    catch (Exception e) { Plugin.Verbose($"ExtraDevicePowerOff threw: {e.Message}"); }
+                }
+                else
+                    PowerOff(player, device, info.Category, onWeapon: false);
+            }
+            else
+                _warned.Remove(device.Id.ToString());
         }
     }
 

@@ -106,14 +106,14 @@ public class PowerExaminePatch : ModulePatch
     private static bool Has(List<ItemAttribute> attributes, BatteryAttributeId id) =>
         attributes.Exists(a => a.Id is BatteryAttributeId mine && mine == id);
 
-    private static string PowerText(Item item)
+    internal static string PowerText(Item item)
     {
         var on = PowerState.SwitchPosition(item) == true;
         if (!Power.IsPowered(item)) return $"<color=#ff4433>{(on ? "ON" : "OFF")} ({Power.NoPowerText(item).ToUpperInvariant()})</color>";
         return on ? "<color=#5fd35f>ON</color>" : "<color=#a0a0a0>OFF</color>";
     }
 
-    private static string BatteryText(Item item)
+    internal static string BatteryText(Item item)
     {
         var charge = Power.BatteryCharge(item);
         if (charge == null) return "<color=#ff4433>NONE</color>";

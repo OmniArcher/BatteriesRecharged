@@ -183,7 +183,8 @@ public class QuickBatteryChange : MonoBehaviour
         {
             Busy = false;
             // If the real inventory is open now, the game closes this state itself.
-            if (opened && player != null && !EftScreenManager.Instance.CheckCurrentScreen(EEftScreenType.Inventory))
+            // (M&IT's own inventory is not the game's Inventory screen: it closes the state itself too, see MitCompat.)
+            if (opened && player != null && !EftScreenManager.Instance.CheckCurrentScreen(EEftScreenType.Inventory) && !MitCompat.InventoryOpen)
                 player.SetInventoryOpened(false);
         }
     }
@@ -240,7 +241,7 @@ public class QuickBatteryChange : MonoBehaviour
 
     private static bool StillPossible(Player player, object hands) =>
         player != null && player.HealthController.IsAlive && ReferenceEquals(player.HandsController, hands) && player.IsInventoryOpened &&
-        EftScreenManager.Instance.CheckCurrentScreen(EEftScreenType.BattleUI);
+        EftScreenManager.Instance.CheckCurrentScreen(EEftScreenType.BattleUI) && !MitCompat.InventoryOpen; // M&IT's Tab inventory: stop, like the game's
 
     /// <summary>Puts the spare in the device, and the old battery where the spare was (or anywhere on you if it doesn't fit there).</summary>
     private static async Task<IResult> Install(Player player, Item device, Item spare)

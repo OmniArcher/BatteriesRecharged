@@ -68,6 +68,22 @@ public class DeviceSlotPass(
             }
         }
 
+        // S&M PRT's radios (only present when that mod is installed). Their battery can be changed in raid.
+        foreach (var (id, radio) in BatteryDefinitions.Radios)
+        {
+            if (!templates.Items.TryGetValue(id, out var item) || item.Properties is null) continue;
+            if (!AddBatterySlot(id, radio.Batteries)) continue;
+            // PRT bases its radios on a compass or a chain, which hold no slots in game. Move them to "functional mod",
+            // a class with slots (PRT itself does this for the battery mod it knows).
+            item.Parent = ItemIds.FunctionalModCategory;
+            item.Properties.RaidModdable = true;
+            item.Properties.CanPutIntoDuringTheRaid = true;
+            perCategory[BatteryDefinitions.RadioCategory] = perCategory.GetValueOrDefault(BatteryDefinitions.RadioCategory) + 1;
+            slottedDevices[id] = radio.Batteries;
+            ClientConfigRouter.DeviceCategories[id] = BatteryDefinitions.RadioCategory;
+            modded.Add($"{item.Name} ({id}) {BatteryDefinitions.RadioCategory}");
+        }
+
         // The slot's label in the modding screen. The game looks up slot names as upper-case text keys (e.g. "MOD_BARREL").
         foreach (var locale in localeTable.Global.Values)
             locale.AddTransformer(data =>

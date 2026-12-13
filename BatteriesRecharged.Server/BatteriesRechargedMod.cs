@@ -18,7 +18,7 @@ namespace BatteriesRecharged.Server;
 /// <summary>
 /// The mod's entry point.
 /// [Injectable] tells SPT to create this class automatically, and
-/// TypePriority = Preload + 1 makes it run right after the item database is imported
+/// TypePriority = Preload + 2 (after other mods that add items at Preload + 1, such as FlashlightOffhand) makes it run right after the item database is imported
 /// but BEFORE player profiles load. SPT requires new items to exist before profiles load.
 /// SPT hands us the services we ask for in the constructor (this is "dependency injection").
 /// </summary>
@@ -43,7 +43,7 @@ public class BatteriesRechargedMod(
 
     public Task OnLoad() => OnLoadAsync(CancellationToken.None);
 #else
-[Injectable(TypePriority = OnLoadOrder.Preload + 1)]
+[Injectable(TypePriority = OnLoadOrder.Preload + 2)]
 public class BatteriesRechargedMod(
     ISptLogger<BatteriesRechargedMod> logger,
     ModHelper modHelper,

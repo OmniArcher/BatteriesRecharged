@@ -196,6 +196,9 @@ public static class BatteryDefinitions
         ["59d790f486f77403cb06aec6"] = Li18650,  // Armytek Predator Pro
         ["57d17c5e2459775a5c57d17d"] = [..Li18650, ..CR123A], // Ultrafire WF-501B (takes either)
         ["646f62fee779812413011ab7"] = D,        // Zenit 2D
+        // FlashlightOffhand's own lights (ignored when that mod isn't installed: these IDs are then not in the database)
+        ["f71ac246dee7749e359f6bd8"] = D,        // Heavy duty D-cell flashlight
+        ["0cab20c4186800efad329fe2"] = Li18650,  // 18650 strike-bezel flashlight
 
         // Tactical devices
         ["5d10b49bd7ad1a1a560708b0"] = AA,       // AN/PEQ-2
@@ -226,6 +229,33 @@ public static class BatteryDefinitions
         ["59f9d81586f7744c7506ee62"] = CR123A,   // Vortex UH-1
         ["60a23797a37c940de7062d02"] = CR123A,   // SIG ROMEO8T
     };
+
+    /// <summary>One S&amp;M PRT radio: the batteries that fit, and hours on one full battery while it is switched on.</summary>
+    public record RadioDefinition(string[] Batteries, double Hours);
+
+    /// <summary>
+    /// S&amp;M PRT's portable radios (category "Radio"). They have no game category we could match, so they are listed by ID.
+    /// Battery size and runtime are PRT's own numbers. PRT asks for two cells in some radios; we use one slot, as for
+    /// every other device. Ignored when PRT isn't installed (these IDs are then not in the database).
+    /// </summary>
+    public static readonly Dictionary<string, RadioDefinition> Radios = new()
+    {
+        ["6d6f645f726164696f303033"] = new(AA, 8.0),
+        ["6d6f645f726164696f303130"] = new(AA, 8.0),
+        ["6d6f645f726164696f303031"] = new(AA, 7.0),
+        ["6d6f645f726164696f303131"] = new(AA, 7.0),
+        ["6d6f645f726164696f303034"] = new(AA, 6.0),
+        ["6d6f645f726164696f303132"] = new(AA, 6.0),
+        ["6d6f645f726164696f303035"] = new(CR123A, 5.0),
+        ["6d6f645f726164696f303133"] = new(CR123A, 5.0),
+        ["6d6f645f726164696f303036"] = new(CR123A, 4.0),
+        ["6d6f645f726164696f303037"] = new(CR123A, 4.0),
+        ["6d6f645f726164696f303038"] = new(CR123A, 3.0),
+        ["6d6f645f726164696f303032"] = new(CR123A, 3.0),
+        ["6d6f645f726164696f303039"] = new(CR123A, 2.5),
+    };
+
+    public const string RadioCategory = "Radio";
 
     /// <summary>Devices in a matching category that should NOT get a battery slot.</summary>
     public static readonly HashSet<string> Excluded =

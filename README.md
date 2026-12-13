@@ -106,6 +106,9 @@ None of the mods below is required.
 | APBS, ABPS | Bots from these mods get batteries. |
 | Black Division, RUAF Come Home, UNTARGH | Their bots get batteries with high charge and can carry spares. Only Black Division has been seen in a test raid. |
 | Aftermath | Batteries on its bodies are old: about 30% are missing, the others have 25% charge or less. |
+| S&M PRT radios | Each radio gets a battery slot (AA or CR123A) and drains while it is on. With no power, PRT switches it off. |
+| M&IT | Its menu, item tiles and hideout screen show our menu entries, charge and the Charging Station bays. |
+| That's Lit | Dim, flickering or worn lights expose you less. Bots with dead or broken night vision get no night bonus. SPT 4.1.x only. |
 | WTT item mods, Pack 'n' Strap | Their devices and containers work as described above. |
 | BorkelRNVG | Dead and low battery effects work on its night vision. |
 | Better Flashlights | Its own intensity is kept, and a low battery dims it from there. Its auto flickering is locked off, so only a low battery makes a light flicker. |
@@ -129,10 +132,12 @@ You need the .NET 10 SDK and an installed SPT 4.1.x.
 ```
 dotnet build BatteriesRecharged.Client -c Release -p:SptDir="C:\SPT"
 dotnet build BatteriesRecharged.Fika.Client -c Release -p:SptDir="C:\SPT"
+dotnet build BatteriesRecharged.ThatsLit.Client -c Release -p:SptDir="C:\SPT"
 dotnet build BatteriesRecharged.Server -c Release -p:SptDir="C:\SPT"
 ```
 
-A build also copies the files into that SPT folder. The Fika project needs Fika installed. The model bundle is built
+A build also copies the files into that SPT folder. The Fika project needs Fika installed, and the
+That's Lit project needs That's Lit. The model bundle is built
 from `Art\Unity` with Unity 2022.3.43f1 (menu: the script `BuildModBundle`). The sources of the models are in `Art`.
 
 ## License

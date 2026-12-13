@@ -7,6 +7,7 @@ using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Utils;
+using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Utils;
 
 namespace BatteriesRecharged.Server;
@@ -27,17 +28,50 @@ public record SetChargeRequest : IRequestData
 /// It only ever changes batteries (our battery IDs), never other items.
 /// </summary>
 [Injectable]
-public class DebugRouter(JsonUtil jsonUtil, ProfileHelper profileHelper, ISptLogger<DebugRouter> logger)
+public class DebugRouter(JsonUtil jsonUtil, ProfileHelper profileHelper, MailSendService mail, ISptLogger<DebugRouter> logger)
     : StaticRouter(jsonUtil,
     [
         new RouteAction<SetChargeRequest>(
             "/batteriesrecharged/debug/setcharge",
             (url, request, sessionId, output, cancellationToken) =>
                 ValueTask.FromResult(SetCharge(profileHelper, logger, sessionId, request))),
+        new RouteAction<EmptyRequest>(
+            "/batteriesrecharged/debug/testkit",
+            (url, request, sessionId, output, cancellationToken) =>
+                ValueTask.FromResult(GiveTestKit(mail, logger, sessionId))),
     ])
 {
     private static readonly HashSet<string> BatteryIds =
         [..BatteryDefinitions.NewBatteries.Select(b => b.Id), ..BatteryDefinitions.VanillaBatteries, ItemIds.Multimeter];
+
+    /// <summary>The test kit: (item, charge) pairs. Each item is one stack of 1 with its own charge.</summary>
+    private static readonly (string Template, double Charge)[] Kit =
+    [
+        (ItemIds.Multimeter, 100),
+        (ItemIds.AABattery, 100), (ItemIds.AABattery, 75), (ItemIds.AABattery, 50), (ItemIds.AABattery, 25), (ItemIds.AABattery, 10), (ItemIds.AABattery, 0),
+        (ItemIds.NiMH_AA, 100), (ItemIds.NiMH_AA, 50), (ItemIds.NiMH_AA, 10), (ItemIds.NiMH_AA, 0),
+        (ItemIds.CR123A, 100), (ItemIds.CR123A, 10),
+        (ItemIds.CR2032, 100), (ItemIds.CR2032, 10),
+        (ItemIds.Li18650, 50), (ItemIds.RCR123A, 50), (ItemIds.NiMH_AAA, 50),
+        (ItemIds.AAA, 100), (ItemIds.DBattery, 100),
+    ];
+
+    /// <summary>Mails the test kit to the player: a multimeter and batteries at the charge levels the tests need.</summary>
+    private static string GiveTestKit(MailSendService mail, ISptLogger<DebugRouter> logger, MongoId sessionId)
+    {
+        if (!ClientConfigRouter.Config.AllowClientTestSettings) return "TEST_SETTINGS_OFF";
+        var items = Kit.Select(k => new Item
+        {
+            Id = new MongoId(),
+            Template = k.Template,
+            Upd = k.Template == ItemIds.Multimeter || BatteryDefinitions.VanillaBatteries.Contains(k.Template) || BatteryDefinitions.NewBatteries.Any(b => b.Id == k.Template)
+                ? new Upd { StackObjectsCount = 1, Resource = new UpdResource { Value = k.Charge, UnitsConsumed = 0 } }
+                : new Upd { StackObjectsCount = 1 },
+        }).ToList();
+        mail.SendSystemMessageToPlayer(sessionId, "BatteriesRecharged test kit: a multimeter and batteries at 100, 75, 50, 25, 10 and 0 charge.", items);
+        logger.Info($"[BatteriesRecharged] Debug: mailed the test kit ({items.Count} items).");
+        return "OK";
+    }
 
     private static string SetCharge(ProfileHelper profiles, ISptLogger<DebugRouter> logger, MongoId sessionId, SetChargeRequest request)
     {
@@ -72,3 +106,6 @@ public class DebugRouter(JsonUtil jsonUtil, ProfileHelper profileHelper, ISptLog
         return "NOT_FOUND";
     }
 }
+
+/// <summary>A request with nothing in it.</summary>
+public record EmptyRequest : IRequestData;

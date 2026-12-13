@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EFT.InventoryLogic;
 using UnityEngine;
 
@@ -14,8 +15,9 @@ public static class BatteriesRechargedApi
     /// Goes up when something here changes in a way that other mods need to know about.
     /// 2: the flicker clock is SharedTime (UTC, the same on every computer) instead of Time.time; Seed() added.
     /// 3: GetBrightness(Item) includes the flicker of a damaged device (Component Wear).
+    /// 4: ExtraActiveDevices and ExtraDevicePowerOff added (devices held outside the slots we scan, for example a flashlight in the other hand).
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>Below this charge, devices show that their battery is low.</summary>
     public const float LowPercent = 15f;
@@ -30,6 +32,22 @@ public static class BatteriesRechargedApi
     /// Set this to true to dim and flicker the lights yourself (see GetBrightness). We then leave every light alone.
     /// </summary>
     public static bool LightsHandledByOtherMod;
+
+    /// <summary>
+    /// For a mod that holds a powered device outside the slots we scan (worn gear and weapons): a flashlight used from a
+    /// pocket or vest, for example. Set this to a function that returns the devices that are in use for this player right
+    /// now (return nothing when none). We drain their batteries like a worn flashlight (using the device's "Flashlight",
+    /// "TacticalCombo" or "LightLaser" settings and its LightComponent.IsActive). Called about once a second, only for
+    /// the local player. Keep it cheap and don't throw.
+    /// Example (reflection): the field is static, of type Func&lt;EFT.Player, IEnumerable&lt;EFT.InventoryLogic.Item&gt;&gt;.
+    /// </summary>
+    public static Func<EFT.Player, IEnumerable<Item>> ExtraActiveDevices;
+
+    /// <summary>
+    /// Optional. When an ExtraActiveDevices device runs out of power, we call this to switch it off (you know how your
+    /// mod switches its light). If it is null we switch the device's LightComponent off the way we do for a helmet light.
+    /// </summary>
+    public static Action<Item> ExtraDevicePowerOff;
 
     /// <summary>The battery's charge, 0-100. 0 if there's no battery in it, -1 if the item isn't a powered device.</summary>
     public static float GetBatteryPercent(Item device)

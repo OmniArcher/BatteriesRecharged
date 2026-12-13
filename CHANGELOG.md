@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+- **S&M PRT radios**: each radio gets a battery slot (AA or CR123A, as PRT says) and drains while it is switched on, for
+  PRT's own runtime (2.5 to 8 hours). With no battery or a dead one, PRT switches the radio off. PRT's HUD battery readout
+  works, and is hidden with Realistic battery charge.
+
+- **M&IT**: with M&IT's own menu, stash and in-raid inventory, our right-click entries (Measure, Drop-check, On / Off,
+  Flip up / down) show in its menu, battery charge and ON / OFF show on its item tiles, and the Charging Station bays
+  work in its hideout screen. The quick battery change stops when its Tab inventory opens.
+- **That's Lit**: a dim, flickering or worn light or laser exposes you less. A bot's night vision goggles and scopes
+  give no bonus when they have no power or are broken, and a smaller one when worn. F12 "That's Lit" has the settings
+  and an exposure readout (advanced).
+- **Bots** flip up night vision that has no power or is broken, 1-2 seconds after it fails, also in a fight.
+
 ## 1.1.1
 
 Hotfix.

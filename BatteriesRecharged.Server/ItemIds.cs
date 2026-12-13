@@ -38,6 +38,7 @@ public static class ItemIds
     public const string GasAnalyzer   = "590a3efd86f77437d351a25b"; // cloned to make the multimeter
 
     // ---- Vanilla categories ----
+    public const string FunctionalModCategory     = "550aa4154bdc2dd8348b456b"; // item parent with slots, for S&M PRT's radios
     public const string BatteryCategory          = "57864ee62459775490116fc1"; // item parent "Battery"
     public const string HandbookElectronics      = "5b47574386f77428ca22b2ed"; // handbook folder for batteries
     public const string ElectronicsCategory      = "57864a66245977548f04a81f"; // item parent "Electronics" (a BarterItem: it can hold a charge)

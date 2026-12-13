@@ -72,7 +72,8 @@ public class ClientConfigRouter(JsonUtil jsonUtil)
             kv => new ClientDevice
             {
                 Category = kv.Value,
-                Hours = Config.DeviceRuntimeHours.TryGetValue(kv.Value, out var h) ? Math.Max(0.01, h) : 5,
+                Hours = BatteryDefinitions.Radios.TryGetValue(kv.Key, out var radio) ? radio.Hours // S&M PRT's own runtime
+                    : Config.DeviceRuntimeHours.TryGetValue(kv.Value, out var h) ? Math.Max(0.01, h) : 5,
             }),
         ChargeHours = BatteryDefinitions.ChargeableIds.ToDictionary(id => id, id => Config.ChargeHoursFor(id)), // with the multimeter
         MultimeterUsePercent = Config.MultimeterUsePercent,

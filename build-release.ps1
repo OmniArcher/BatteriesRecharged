@@ -25,6 +25,9 @@ function Build-Zip([string]$Label, [string]$Dir, [string]$BinName, [string]$Serv
     if ($Projects -contains "BatteriesRecharged.Fika.Client") {
         Copy-Item "BatteriesRecharged.Fika.Client\$BinName\Release\netstandard2.1\BatteriesRecharged.Fika.dll" $plugin
     }
+    if ($Projects -contains "BatteriesRecharged.ThatsLit.Client") {
+        Copy-Item "BatteriesRecharged.ThatsLit.Client\$BinName\Release\netstandard2.1\BatteriesRecharged.ThatsLit.dll" $plugin
+    }
     Copy-Item Art\Unity\Bundles\batteriesrecharged.bundle $plugin
     Copy-Item Art\Sound\beep2.mp3 $plugin
     Copy-Item "BatteriesRecharged.Server\$BinName\Release\$ServerFramework\BatteriesRecharged.Server.dll" $server
@@ -39,7 +42,7 @@ function Build-Zip([string]$Label, [string]$Dir, [string]$BinName, [string]$Serv
     Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "SHA256 $($_.Hash)  $zip" } | Out-Host
 }
 
-Build-Zip "4.1.x" $SptDir "bin" "net10.0" "SPT_Runtime" @("BatteriesRecharged.Client", "BatteriesRecharged.Fika.Client", "BatteriesRecharged.Server") @()
+Build-Zip "4.1.x" $SptDir "bin" "net10.0" "SPT_Runtime" @("BatteriesRecharged.Client", "BatteriesRecharged.Fika.Client", "BatteriesRecharged.ThatsLit.Client", "BatteriesRecharged.Server") @()
 if ($Spt40Dir) {
     Build-Zip "4.0.x" $Spt40Dir "bin40" "net9.0" "SPT" @("BatteriesRecharged.Client", "BatteriesRecharged.Server") @("-p:Spt40=true")
 }

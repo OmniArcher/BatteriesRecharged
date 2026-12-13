@@ -47,19 +47,26 @@ public class DebugDrainPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(ItemContext itemContext, ContextInteractions<EItemInfoButton> __result)
     {
-        if (!Plugin.DebugDrainOption.Value || __result == null) return;
-        if (ServerSettings.Get()?.AllowClientTestSettings != true) return; // locked by the server (allowClientTestSettings)
-
+        if (__result == null) return;
         var item = itemContext?.Item;
-        if (item == null || !BatteryIds.Contains(item.TemplateId.ToString())) return;
-        if (!item.TryGetItemComponent<ResourceComponent>(out var charge)) return;
+        if (!TryGetDrainable(item, out var charge)) return;
         if (__result._dynamicInteractions.ContainsKey(InteractionKey)) return;
 
         // method_2 is the game's "add a dynamic action" (its real name was lost to obfuscation): id, label, what to do.
         __result.method_2("batteriesrecharged_debug_drain", InteractionKey, () => Drain(item, charge));
     }
 
-    private static void Drain(Item item, ResourceComponent charge)
+    /// <summary>Is the debug option on (and allowed by the server), and is this one of our batteries? Also used by MitCompat.</summary>
+    internal static bool TryGetDrainable(Item item, out ResourceComponent charge)
+    {
+        charge = null;
+        if (!Plugin.DebugDrainOption.Value) return false;
+        if (ServerSettings.Get()?.AllowClientTestSettings != true) return false; // locked by the server (allowClientTestSettings)
+        if (item == null || !BatteryIds.Contains(item.TemplateId.ToString())) return false;
+        return item.TryGetItemComponent(out charge);
+    }
+
+    internal static void Drain(Item item, ResourceComponent charge)
     {
         charge.Value = 0f;
         item.RaiseRefreshEvent(); // redraw the item so the new number shows
