@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Removed the F12 debug option "Spawn bot with night vision". It was a test tool.
+
 ## 1.2.0
 
 - **S&M PRT radios**: each radio gets a battery slot (AA or CR123A, as PRT says) and drains while it is switched on, for

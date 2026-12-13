@@ -83,7 +83,6 @@ public class BatteryDrainer : MonoBehaviour
             GoggleBlackout.Set(dark);
             BotDamagedLights.Tick(Time.deltaTime); // calm bots switch off badly damaged lights
             BotDeadGoggles.Tick(Time.deltaTime);
-            DebugNvgBot.Tick(); // bots flip up dead night vision
             LowBatteryGoggles.Set(_goggles);
             Patches.GoggleLights.Refresh();
         }
