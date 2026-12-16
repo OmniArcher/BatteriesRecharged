@@ -28,6 +28,18 @@ public static class ChargingStation
     /// <summary>The station we borrow icon, sounds and 3D object from (for now).</summary>
     public const EAreaType CopyFrom = EAreaType.IntelligenceCenter;
 
+    /// <summary>
+    /// The two special bays: slots 6 and 7 of the station in the profile, from level 2. Must match the server
+    /// (WirelessBays). Slot 6 ("Wireless charger") takes any wireless device; slot 7 ("USB charger") takes the multimeter.
+    /// </summary>
+    public const int WirelessFirst = 6;
+    public const int WirelessBays = 2;
+    public const int UsbSlot = WirelessFirst + 1;
+    public const int WirelessMinLevel = 2;
+
+    /// <summary>The sealed cell inside wireless devices (server: ItemIds.SealedCell).</summary>
+    public const string SealedCellId = "2dbd04858739f0cd05871905";
+
     /// <summary>Level 0 (not built yet) plus 3 upgrade levels. Must match the server's stages.</summary>
     public const int StageCount = 4;
 
@@ -101,7 +113,34 @@ public class ChargingStationBehaviour : AreaBehaviour, IConsumer, IUpdate
             if (!settings.ChargeHours.TryGetValue(battery.TemplateId.ToString(), out var hours)) continue; // not rechargeable
             charge.Value = Mathf.Min(charge.MaxResource, charge.Value + deltaTime * 100f / (Mathf.Max(0.01f, hours) * 3600f));
         }
+
+        // The special bays: the wireless bay charges a device's sealed cell, the USB bay charges the multimeter directly.
+        if (WirelessCount == 0) return;
+        foreach (var item in _wireless)
+        {
+            if (item == null) continue;
+            var charge = ChargeOf(item);
+            if (charge == null || charge.Value >= charge.MaxResource) continue;
+            var hoursKey = Power.IsWireless(item) ? ChargingStation.SealedCellId : item.TemplateId.ToString();
+            if (!settings.ChargeHours.TryGetValue(hoursKey, out var hours)) continue;
+            charge.Value = Mathf.Min(charge.MaxResource, charge.Value + deltaTime * 100f / (Mathf.Max(0.01f, hours) * 3600f));
+        }
     }
+
+    [NonSerialized] private Item[] _wireless = new Item[ChargingStation.WirelessBays];
+
+    /// <summary>The device in each wireless bay (null = empty).</summary>
+    public Item[] WirelessItems => _wireless;
+
+    /// <summary>How many wireless bays this level has (0 below level 2).</summary>
+    public int WirelessCount => (Data?.CurrentLevel ?? 0) >= ChargingStation.WirelessMinLevel ? ChargingStation.WirelessBays : 0;
+
+    /// <summary>The charge of a sealed cell inside a wireless device, or null.</summary>
+    public static ResourceComponent CellOf(Item device) =>
+        Power.BatterySlot(device)?.ContainedItem?.GetItemComponent<ResourceComponent>();
+
+    /// <summary>The charge to show for an item in a bay: a battery's own, or the sealed cell of a wireless device.</summary>
+    public static ResourceComponent ChargeOf(Item item) => item?.GetItemComponent<ResourceComponent>() ?? CellOf(item);
 
     /// <summary>The station's built level in your hideout (0 = not built). Known from the profile load on.</summary>
     public static int BuiltLevel { get; private set; }
@@ -154,6 +193,17 @@ public class ChargingStationBehaviour : AreaBehaviour, IConsumer, IUpdate
             items[i] = Singleton<ItemFactory>.Instance.FlatItemsToTree(slot.Items).Items.FirstOrDefault().Value as BarterItem;
         }
         _usingItems = items;
+
+        // The wireless bays follow the battery bays in the profile: a flat list, device first, then its cell.
+        _wireless = new Item[ChargingStation.WirelessBays];
+        for (var k = 0; k < ChargingStation.WirelessBays; k++)
+        {
+            var index = ChargingStation.WirelessFirst + k;
+            if (index >= saved.Length || saved[index]?.Items == null || saved[index].Items.Length == 0) continue;
+            var flat = saved[index].Items;
+            var tree = Singleton<ItemFactory>.Instance.FlatItemsToTree(flat);
+            tree.Items.TryGetValue(flat[0]._id.ToString(), out _wireless[k]);
+        }
     }
 
     /// <summary>After an upgrade there are more bays: grow the array, keeping the batteries already in place.</summary>

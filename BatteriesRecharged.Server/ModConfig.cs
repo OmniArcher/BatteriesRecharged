@@ -129,6 +129,7 @@ public class ModConfig
         ["NiMH AAA"] = 2,
         ["18650"] = 4,
         ["Multimeter"] = 4,
+        ["Sealed cell"] = 2,
     };
 
     /// <summary>Hours to full charge for any rechargeable battery not listed in batteryChargeHours.</summary>
@@ -140,7 +141,9 @@ public class ModConfig
     {
         var shortName = batteryId == ItemIds.Multimeter
             ? BatteryDefinitions.MultimeterShortName
-            : BatteryDefinitions.NewBatteries.FirstOrDefault(b => b.Id == batteryId)?.ShortName;
+            : batteryId == ItemIds.SealedCell
+                ? BatteryDefinitions.SealedCellName
+                : BatteryDefinitions.NewBatteries.FirstOrDefault(b => b.Id == batteryId)?.ShortName;
         var hours = shortName is not null && BatteryChargeHours.TryGetValue(shortName, out var h) ? h : ChargerHoursToFull;
         return Math.Max(0.01, hours);
     }

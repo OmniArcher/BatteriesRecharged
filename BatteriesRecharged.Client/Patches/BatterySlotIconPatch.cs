@@ -29,7 +29,7 @@ public class BatterySlotIconPatch : ModulePatch
     [PatchPrefix]
     public static void Prefix(Slot slot)
     {
-        if (slot?.ID != Power.SlotName) return;
+        if (!Power.IsCellSlot(slot?.ID)) return;
         var key = "Slots/" + slot.Name;
         // Set it again if it's missing or was cached as "not found" (null) before we got here.
         if (!(ResourcesCache._storage.TryGetValue(key, out var cached) && cached is Sprite))

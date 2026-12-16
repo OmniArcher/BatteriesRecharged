@@ -270,8 +270,8 @@ internal static class MitCompat
             if (Plugin.RealisticCharge.Value && charge != null && charge.MaxResource > 0f)
                 list.Add(("DROP-CHECK", false, () => DropCheck.Play(charge.Value / charge.MaxResource)));
         }
-        if (DebugDrainPatch.TryGetDrainable(item, out var drain))
-            list.Add(("DEBUG: DRAIN BATTERY", false, () => DebugDrainPatch.Drain(item, drain)));
+        if (DebugDrainPatch.TryGetDrainable(item, out var chargeItem, out var drain))
+            list.Add(("DEBUG: DRAIN BATTERY", false, () => DebugDrainPatch.Drain(item, chargeItem, drain)));
 
         if (mine)
         {

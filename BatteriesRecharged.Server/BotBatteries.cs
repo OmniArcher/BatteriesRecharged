@@ -57,26 +57,39 @@ public class BotDeviceFillPatch : AbstractPatch
 
     private static void Fill(string role, List<Item> items)
     {
-        var filled = items.Where(i => i.SlotId == BatteriesRechargedMod.BatterySlotName)
-            .Select(i => i.ParentId).ToHashSet();
+        var filled = items.Where(i => BatteriesRechargedMod.IsCellSlot(i.SlotId))
+            .Select(i => (i.ParentId, i.SlotId)).ToHashSet();
         var batteries = new List<Item>();
         var empty = 0;
         foreach (var device in items)
         {
             if (!Devices.TryGetValue(device.Template.ToString(), out var fits)) continue;
-            if (filled.Contains(device.Id.ToString())) continue;
-            empty++;
-            if (Random.Shared.NextDouble() * 100 >= Config.BotDeviceBatteryChance) continue;
-
+            var cells = ClientConfigRouter.DeviceCells.GetValueOrDefault(device.Template.ToString(), 1);
             var options = BotBatteriesFor(fits);
-            batteries.Add(new Item
+            var template = options[Random.Shared.Next(options.Length)]; // one size per device; the cells match
+            var counted = false;
+            if (WirelessCells.Devices.Contains(device.Template.ToString()))
             {
-                Id = new MongoId(),
-                Template = options[Random.Shared.Next(options.Length)],
-                ParentId = device.Id.ToString(),
-                SlotId = BatteriesRechargedMod.BatterySlotName,
-                Upd = new Upd { Resource = BotBatteryChargePatch.RollCharge(role, spare: false) },
-            });
+                // Wireless: the cell is part of the device, so a bot always has it (charged by tier).
+                if (!filled.Contains((device.Id.ToString(), BatteriesRechargedMod.BatterySlotName)))
+                    batteries.Add(WirelessCells.NewCell(device.Id.ToString(), BotBatteryChargePatch.RollCharge(role, spare: false)));
+                continue;
+            }
+            for (var cell = 1; cell <= cells; cell++)
+            {
+                var slot = BatteriesRechargedMod.CellSlotName(cell);
+                if (filled.Contains((device.Id.ToString(), slot))) continue;
+                if (!counted) { empty++; counted = true; }
+                if (Random.Shared.NextDouble() * 100 >= Config.BotDeviceBatteryChance) continue;
+                batteries.Add(new Item
+                {
+                    Id = new MongoId(),
+                    Template = template,
+                    ParentId = device.Id.ToString(),
+                    SlotId = slot,
+                    Upd = new Upd { Resource = BotBatteryChargePatch.RollCharge(role, spare: false) },
+                });
+            }
         }
 
         items.AddRange(batteries);
@@ -113,7 +126,7 @@ public class BotBatteryOnlySlotPatch : AbstractPatch
     /// <summary>True if the bot has no mod list for this item and the item's only slot is our battery slot.</summary>
     internal static bool OnlyOurSlot(TemplateItem template, Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>? pool) =>
         pool is not null && !pool.ContainsKey(template.Id) &&
-        template.Properties?.Slots?.All(s => s.Name == BatteriesRechargedMod.BatterySlotName) == true;
+        template.Properties?.Slots?.All(s => BatteriesRechargedMod.IsCellSlot(s.Name)) == true;
 }
 
 /// <summary>

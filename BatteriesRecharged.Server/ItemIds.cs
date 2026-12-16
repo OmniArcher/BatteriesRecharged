@@ -28,6 +28,13 @@ public static class ItemIds
     public const string PackD         = "ce43d814c852670fefc8583a";
     // Spare: 4aef18302d02d5bbeeb8cc4b
 
+    // Wireless devices (reserved 2026-12-14)
+    public const string SealedCell    = "2dbd04858739f0cd05871905"; // built-in cell inside every wireless device
+    // RETIRED 2026-12-14: the cloned "Wireless earbuds headset" was removed; the real Peltor TEP-300 is used instead.
+    // Don't reuse this ID for anything else.
+    public const string WirelessEarbudsRetired = "dd685cd30c6370eea92c9a2d";
+    // Spare: 81a9bdcd38a01dea13dc272c, a51a96ab78179a83ae7da449
+
     // Tools
     public const string Multimeter    = "95e1091b5ffbbe144822c732"; // own charge, measures batteries
 
@@ -36,6 +43,10 @@ public static class ItemIds
     public const string DBattery      = "5672cb304bdc2dc2088b456a";
     public const string SimpleWallet  = "5783c43d2459774bbe137486"; // cloned to make battery packs
     public const string GasAnalyzer   = "590a3efd86f77437d351a25b"; // cloned to make the multimeter
+    public const string PeltorTep300  = "68bf405779c8186398099017"; // wireless earbuds/earplug
+    public const string FlirRs32      = "5d1b5e94d7ad1a2b865a96b0";
+    public const string UltimaCamera  = "606f2696f2cb2e02a42aceb1"; // MP-155 Ultima thermal camera
+    public const string CycloneShakhin = "67641b461c2eb66ade05dba6";
 
     // ---- Vanilla categories ----
     public const string FunctionalModCategory     = "550aa4154bdc2dd8348b456b"; // item parent with slots, for S&M PRT's radios

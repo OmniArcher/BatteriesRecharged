@@ -86,7 +86,7 @@ internal static class PrtCompat
 
     private static void IsBatterySlotPostfix(Slot slot, ref bool __result)
     {
-        if (!__result && slot != null && slot.ID == Power.SlotName) __result = true;
+        if (!__result && slot != null && Power.IsCellSlot(slot.ID)) __result = true;
     }
 
     private static void BatteryModPresentPostfix(ref bool __result) => __result = true;

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0
+
+- **Wireless devices**: the Peltor TEP-300 earbuds (now sold by Mechanic and tradeable on the flea market), FLIR RS-32,
+  MP-155 Ultima and Cyclone Shakhin have a sealed built-in cell instead of battery slots. The cell cannot be removed. It
+  is filled in loot (30-100%), on bots, on purchases (full) and in old saves. The examine window shows its charge
+  directly ("Battery Charge").
+- **Charging Station**: level 2 and up add a **Wireless charger** bay (any wireless device) and a **USB charger** bay
+  (the multimeter), alongside the plain battery bays (2/4/6 across the three levels; 8 bays total at level 3). M&IT's
+  hideout screen does not show the two new bays yet.
+- **devices.json** (server mod folder): which devices take which battery, how many cells, hours, and `wireless`.
+- **Multi-cell devices**: PEQ-2, X400 Ultra, Zenit 2D, Zeus-Pro, GPNVG-18 and the ComTac headsets take 2 or 4 batteries.
+  The device works only when every cell is charged.
+- **For other mods**: a `batteriesrecharged.json` drop-in file or `DeviceRegistry.Register(...)` adds devices; client API v5
+  (`GetCellCount`, `GetCellPercents`, `GetCategory`, ...).
+
 ## 1.2.1
 
 - Removed the F12 debug option "Spawn bot with night vision". It was a test tool.

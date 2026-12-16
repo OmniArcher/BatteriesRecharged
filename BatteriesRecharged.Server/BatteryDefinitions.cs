@@ -149,6 +149,10 @@ public static class BatteryDefinitions
     public static readonly string[] ChargeableIds =
         [.. NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id), ItemIds.Multimeter];
 
+    /// <summary>Just the rechargeable batteries (no multimeter): what fits in a plain battery bay.</summary>
+    public static readonly string[] RechargeableBatteryIds =
+        [.. NewBatteries.Where(b => b.Rechargeable).Select(b => b.Id)];
+
     /// <summary>Existing Tarkov batteries that we turn into device batteries (they get a 0-100 charge).</summary>
     public static readonly string[] VanillaBatteries = [ItemIds.AABattery, ItemIds.DBattery];
 
@@ -207,12 +211,11 @@ public static class BatteryDefinitions
         ["5c079ed60db834001a66b372"] = CR2032,   // TT DLP Tactical Precision Laser
 
         // Scopes
-        ["67641b461c2eb66ade05dba6"] = Li18650,  // Cyclone Shakhin
         ["5a7c74b3e899ef0014332c29"] = AA,       // NSPU-M
 
         // Headsets
         ["5c165d832e2216398b5a7e36"] = AAA,      // Peltor Tactical Sport
-        ["68bf405779c8186398099017"] = AAA,      // Peltor TEP-300 earplug
+        // Peltor TEP-300 is wireless (devices.json / BuiltInWireless): no slot, so no entry here.
         ["5e4d34ca86f774264f758330"] = AAA,      // Walker's Razor
         ["5f60cd6cf2bcbb675b00dac6"] = AAA,      // Walker's XCEL 500BT
 
@@ -256,6 +259,23 @@ public static class BatteryDefinitions
     };
 
     public const string RadioCategory = "Radio";
+
+    // ---- Wireless class: devices with a sealed built-in cell instead of battery slots ----
+    public const string SealedCellName = "Sealed cell";
+    public const string SealedCellDescription =
+        "The sealed rechargeable cell inside a wireless device. It cannot be taken out. Charge the whole device on a wireless bay " +
+        "of the Charging Station (level 2).";
+    /// <summary>Mechanic offers for the real Peltor TEP-300 (it ships with no trader by default).</summary>
+    public static readonly TraderOffer[] Tep300Offers =
+        [Barter(2, 2, Pay(BrokenGPhone, 1), Pay(Capacitors, 1)), Cash(3, 58000, 2)];
+    /// <summary>Wireless devices we ship: item ID, category, runtime hours (null = the category's). devices.json can add more.</summary>
+    public static readonly Dictionary<string, (string Category, double? Hours)> BuiltInWireless = new()
+    {
+        [ItemIds.PeltorTep300] = ("Headphones", null),
+        [ItemIds.FlirRs32] = ("SpecialScope", null),
+        [ItemIds.UltimaCamera] = ("ThermalVision", null),
+        [ItemIds.CycloneShakhin] = ("SpecialScope", null),
+    };
 
     /// <summary>Devices in a matching category that should NOT get a battery slot.</summary>
     public static readonly HashSet<string> Excluded =

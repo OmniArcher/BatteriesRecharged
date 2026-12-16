@@ -32,6 +32,7 @@ function Build-Zip([string]$Label, [string]$Dir, [string]$BinName, [string]$Serv
     Copy-Item Art\Sound\beep2.mp3 $plugin
     Copy-Item "BatteriesRecharged.Server\$BinName\Release\$ServerFramework\BatteriesRecharged.Server.dll" $server
     Copy-Item BatteriesRecharged.Server\config.json $server   # the source config, not the installed one with your values
+    Copy-Item BatteriesRecharged.Server\devices.json $server
     Copy-Item LICENSE, README.md, CHANGELOG.md $server
 
     $zip = "release\BatteriesRecharged-$version-SPT$Label.zip"

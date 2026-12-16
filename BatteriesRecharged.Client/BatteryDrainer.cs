@@ -213,7 +213,7 @@ public class BatteryDrainer : MonoBehaviour
                 if (drain && charge != null && charge.Value > 0f)
                 {
                     var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.Drain;
-                    charge.Value = Mathf.Max(0f, charge.Value - seconds * perSecond);
+                    Power.DrainAll(device, seconds * perSecond);
                 }
 
                 if (charge == null || charge.Value <= 0.001f)
@@ -241,7 +241,7 @@ public class BatteryDrainer : MonoBehaviour
         if (drain && charge != null && charge.Value > 0f)
         {
             var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.Drain;
-            charge.Value = Mathf.Max(0f, charge.Value - seconds * perSecond);
+            Power.DrainAll(radio, seconds * perSecond);
             if (charge.Value <= 0.001f) Plugin.Verbose($"{radio.LocalizedName()} has no power (S&M PRT switches it off).");
         }
     }
@@ -270,7 +270,7 @@ public class BatteryDrainer : MonoBehaviour
             if (drain && charge != null && charge.Value > 0f)
             {
                 var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.Drain;
-                charge.Value = Mathf.Max(0f, charge.Value - seconds * perSecond);
+                Power.DrainAll(device, seconds * perSecond);
             }
 
             if (charge == null || charge.Value <= 0.001f)

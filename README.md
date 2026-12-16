@@ -17,7 +17,8 @@ client plugin has not been tested in game, and there is no Fika support. In that
 - Sealed battery packs. Right-click and **Unpack**, also in raid.
 - Batteries and packs in loot containers and on the floor. Bots use batteries and can carry spares.
 - Mechanic sells packs and barters rechargeable batteries.
-- **Charging Station**: a new hideout area with 3 levels (2, 4 and 6 bays).
+- **Charging Station**: a new hideout area with 3 levels (2, 4 and 6 battery bays); level 2 and up also add a
+  **Wireless charger** bay and a **USB charger** bay (for the multimeter).
 - On / Off switches for goggles, headsets, scopes and red dots.
 - Low battery signs: lights and lasers fade from 30% charge and flicker below 5%, night vision gets noisy, headsets
   beep, and the battery bar in thermal scopes blinks.
@@ -32,6 +33,14 @@ client plugin has not been tested in game, and there is no Fika support. In that
   brownouts, and a broken device does not work.
 - **Brutal Realistic** (F12, off by default): bullet hits wear lights, lasers, sights and goggles. Bots carry worn
   devices too. Read the note under Settings.
+- **Wireless devices** (Peltor TEP-300 earbuds, now sold by Mechanic and tradeable on the flea market, FLIR RS-32,
+  MP-155 Ultima, Cyclone Shakhin): a sealed built-in cell instead of battery slots. Put the whole device in a
+  **wireless bay** of the Charging Station (level 2 and up, in the vanilla hideout screen; M&IT's screen does not show
+  it yet) to charge it. The cell is filled in loot, on bots, on purchases and in old saves. The examine window shows
+  its charge directly ("Battery Charge").
+- **More cells**: some devices (PEQ-2, X400, Zenit 2D, Zeus-Pro, GPNVG-18, ComTac headsets) take 2 to 4 batteries.
+- **devices.json** in the server mod folder: change which devices take batteries, cell counts and runtime. Other mods can
+  ship a `batteriesrecharged.json` to add their devices.
 - Own 3D models for the batteries, packs and the station.
 
 ## Install

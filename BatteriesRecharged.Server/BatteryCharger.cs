@@ -24,7 +24,7 @@ public static class BatteryCharger
     public static TimeUtil? Time;
     public static Action<string> Log = _ => { };
 
-    private static readonly HashSet<string> Rechargeables = BatteryDefinitions.ChargeableIds.ToHashSet(); // with the multimeter
+    private static readonly HashSet<string> Rechargeables = BatteryDefinitions.ChargeableIds.Append(ItemIds.SealedCell).ToHashSet(); // with the multimeter and the sealed cells (in wireless bays)
 
     /// <summary>
     /// Charges the batteries in the Charging Station's bays, by `seconds` worth of charging.
@@ -81,6 +81,8 @@ public class ChargerHideoutUpdatePatch : AbstractPatch
             // Without the station in the profile, SPT would take the build items and then fail.
             if (pmc is not null && ChargingStationArea.EnsureInProfile(pmc) is { } changed)
                 BatteryCharger.Log($"Charging Station: {changed} in profile {pmc.Id}.");
+            if (pmc is not null && WirelessCells.FillProfile(pmc) is { } cells)
+                BatteryCharger.Log($"Wireless devices in profile {pmc.Id}: {cells}.");
 
             var hideout = pmc?.Hideout;
             if (hideout?.SptUpdateLastRunTimestamp is not { } lastRun || BatteryCharger.Time is null) return;

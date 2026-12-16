@@ -31,6 +31,7 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
     <!-- Only copy config.json if there isn't one yet, so your in-game tweaks aren't overwritten. -->
     <Copy SourceFiles="config.json" DestinationFolder="$(ModInstallDir)" Condition="!Exists('$(ModInstallDir)\config.json')" />
+    <Copy SourceFiles="devices.json" DestinationFolder="$(ModInstallDir)" Condition="!Exists('$(ModInstallDir)\devices.json')" />
   </Target>
 
 </Project>

@@ -16,8 +16,10 @@ public static class BatteriesRechargedApi
     /// 2: the flicker clock is SharedTime (UTC, the same on every computer) instead of Time.time; Seed() added.
     /// 3: GetBrightness(Item) includes the flicker of a damaged device (Component Wear).
     /// 4: ExtraActiveDevices and ExtraDevicePowerOff added (devices held outside the slots we scan, for example a flashlight in the other hand).
+    /// 5: battery info for other mods: GetCellCount, GetCellPercents, GetBatterySizes, GetCategory, GetDrainPerHour, GetBatterySize, IsBattery.
+    ///    Devices can have several cells: GetBatteryPercent is then the weakest cell (0 while a slot is empty).
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>Below this charge, devices show that their battery is low.</summary>
     public const float LowPercent = 15f;
@@ -55,6 +57,65 @@ public static class BatteriesRechargedApi
         if (device == null || Power.BatterySlot(device) == null) return -1f;
         var charge = Power.BatteryCharge(device);
         return charge == null || charge.MaxResource <= 0f ? 0f : charge.Value / charge.MaxResource * 100f;
+    }
+
+    // ---- Battery information (v5) ----
+
+    /// <summary>Battery size name by item ID: the same names devices.json uses.</summary>
+    private static readonly Dictionary<string, string> SizeById = new Dictionary<string, string>
+    {
+        ["5672cb124bdc2d1a0f8b4568"] = "AA", ["5095364572822821c3033f4c"] = "AA",
+        ["11b5e7e0198a55a24fce9c0b"] = "AAA", ["9977d5ed2db0e2369915f8b7"] = "AAA",
+        ["c6a9333ec824665bb8fea284"] = "CR123A", ["9fecfae334987a86add19da4"] = "CR123A",
+        ["2ce3df847bd3dfb42dcb699a"] = "CR2032",
+        ["446f69514b50fb543d2cfbaf"] = "18650",
+        ["5672cb304bdc2dc2088b456a"] = "D",
+    };
+
+    /// <summary>Is this item one of the batteries that power devices (AA, AAA, CR123A, CR2032, 18650, D, disposable or rechargeable)?</summary>
+    public static bool IsBattery(Item item) => item != null && SizeById.ContainsKey(item.TemplateId.ToString());
+
+    /// <summary>The size of a battery item: "AA", "AAA", "CR123A", "CR2032", "18650" or "D". Null if it isn't one of ours.</summary>
+    public static string GetBatterySize(Item battery) =>
+        battery != null && SizeById.TryGetValue(battery.TemplateId.ToString(), out var size) ? size : null;
+
+    /// <summary>How many battery slots the device has. 0 if it isn't a powered device.</summary>
+    public static int GetCellCount(Item device) => Power.CellCount(device);
+
+    /// <summary>The charge (0-100) of each cell in slot order. An empty slot is 0.</summary>
+    public static float[] GetCellPercents(Item device)
+    {
+        var slots = Power.CellSlots(device);
+        var result = new float[slots.Count];
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var charge = slots[i].ContainedItem?.GetItemComponent<ResourceComponent>();
+            result[i] = charge == null || charge.MaxResource <= 0f ? 0f : charge.Value / charge.MaxResource * 100f;
+        }
+        return result;
+    }
+
+    /// <summary>The battery sizes that fit the device ("AA", "CR123A"...). Empty if it isn't a powered device.</summary>
+    public static string[] GetBatterySizes(Item device)
+    {
+        var slot = Power.BatterySlot(device);
+        var sizes = new List<string>();
+        if (slot == null) return sizes.ToArray();
+        foreach (var filter in slot.Filters)
+            foreach (var id in filter.Filter)
+                if (SizeById.TryGetValue(id.ToString(), out var size) && !sizes.Contains(size)) sizes.Add(size);
+        return sizes.ToArray();
+    }
+
+    /// <summary>The device's category as the mod sees it: "NightVision", "Flashlight", "Headphones"... Null if it isn't a powered device.</summary>
+    public static string GetCategory(Item device) => Power.Category(device);
+
+    /// <summary>How much charge (percent of a full battery) the device uses per hour while it is on, with the server's drain multiplier. -1 if unknown.</summary>
+    public static float GetDrainPerHour(Item device)
+    {
+        var settings = ServerSettings.Get();
+        if (device == null || settings == null || !settings.Devices.TryGetValue(device.TemplateId.ToString(), out var info)) return -1f;
+        return 100f / Mathf.Max(0.01f, info.Hours) * settings.DrainMultiplier;
     }
 
     /// <summary>

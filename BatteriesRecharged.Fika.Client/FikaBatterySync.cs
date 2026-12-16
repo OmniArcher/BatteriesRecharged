@@ -119,14 +119,17 @@ public static class FikaBatterySync
         var packet = new BatteryChargePacket();
         foreach (var device in me.Inventory.Equipment.GetAllItems())
         {
-            var battery = Power.BatterySlot(device)?.ContainedItem;
-            var charge = battery?.GetItemComponent<ResourceComponent>();
-            if (charge == null) continue;
-            var id = battery.Id.ToString();
-            if (LastSent.TryGetValue(id, out var last) && Math.Abs(last - charge.Value) < MinChange) continue;
-            LastSent[id] = charge.Value;
-            packet.Ids.Add(id);
-            packet.Values.Add(charge.Value);
+            foreach (var slot in Power.CellSlots(device))
+            {
+                var battery = slot.ContainedItem;
+                var charge = battery?.GetItemComponent<ResourceComponent>();
+                if (charge == null) continue;
+                var id = battery.Id.ToString();
+                if (LastSent.TryGetValue(id, out var last) && Math.Abs(last - charge.Value) < MinChange) continue;
+                LastSent[id] = charge.Value;
+                packet.Ids.Add(id);
+                packet.Values.Add(charge.Value);
+            }
         }
         if (packet.Ids.Count == 0) return;
         _manager.SendData(ref packet, DeliveryMethod.ReliableOrdered, broadcast: true);

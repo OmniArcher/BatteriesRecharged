@@ -77,6 +77,7 @@ public class ChargingStationScenePatch : ModulePatch
         // The game hides every level's model when the hideout wakes up; our copy missed that, so do it here.
         foreach (var level in area.AreaLevels) level.Disable();
         StationModel.Attach(area); // our own table model on each level, instead of the Intelligence Center's
+        OwnIconPoint(source, area);
 
         areas[ChargingStation.AreaType] = area;
         _copy = copy.transform;
@@ -84,6 +85,30 @@ public class ChargingStationScenePatch : ModulePatch
         _sourceRotation = source.transform.rotation;
         ApplyPlacement();
         Plugin.Verbose($"Charging Station: scene object '{copy.name}' added at {copy.transform.position}.");
+    }
+
+    private static readonly AccessTools.FieldRef<HideoutArea, Transform> IconPointOf =
+        AccessTools.FieldRefAccess<HideoutArea, Transform>("_areaIconPoint");
+
+    /// <summary>
+    /// The hideout menu's clickable world-space icon follows HideoutArea._areaIconPoint. Object.Instantiate only
+    /// remaps references to things inside the cloned hierarchy; if that Transform isn't actually a child of the
+    /// Intelligence Center's own object (e.g. a shared marker kept elsewhere in the scene), our copy's own field
+    /// would still point at the Intelligence Center's original, unmoved point. Give our copy its own point instead,
+    /// at the same offset from its root the original had from Intelligence Center's root.
+    /// </summary>
+    private static void OwnIconPoint(HideoutArea source, HideoutArea area)
+    {
+        var sourcePoint = IconPointOf(source);
+        if (sourcePoint == null) return;
+        var localPosition = source.transform.InverseTransformPoint(sourcePoint.position);
+        var localRotation = Quaternion.Inverse(source.transform.rotation) * sourcePoint.rotation;
+
+        var point = new GameObject("BR_AreaIconPoint").transform;
+        point.SetParent(area.transform, false);
+        point.localPosition = localPosition;
+        point.localRotation = localRotation;
+        IconPointOf(area) = point;
     }
 
     private static Transform _copy;

@@ -136,8 +136,16 @@ internal class StationVisuals : MonoBehaviour
     private float _next;
     private bool? _powered;
 
+    /// <summary>
+    /// Some hideout UI (the clickable area icon) reads the station's position later than we place it, and keeps
+    /// its own stale copy from where the Intelligence Center originally was. Keep re-applying our placement for a
+    /// few seconds after the model appears, in case that UI (re)reads the position again during that window.
+    /// </summary>
+    private float _placementRetryUntil;
+
     private void Awake()
     {
+        _placementRetryUntil = Time.time + 5f;
         var all = GetComponentsInChildren<Transform>(true);
         var marker = all.FirstOrDefault(t => t.name == "LampLight");
         if (marker != null)
@@ -186,6 +194,7 @@ internal class StationVisuals : MonoBehaviour
 
     private void Update()
     {
+        if (Time.time < _placementRetryUntil) Patches.ChargingStationScenePatch.ApplyPlacement();
         if (Time.time < _next) return;
         _next = Time.time + 0.5f;
         var powered = Singleton<HideoutRepresentation>.Instance?.EnergyController?.IsEnergyGenerationOn == true;

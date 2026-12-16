@@ -33,6 +33,7 @@ public class BatteriesRechargedMod(
     BotGeneratorHelper botGeneratorHelper,
     ProfileHelper profileHelper,
     TimeUtil timeUtil,
+    InventoryHelper inventoryHelper,
     SPTarkov.Server.Core.Routers.EventOutputHolder eventOutputHolder) : IOnLoad
 {
     private TemplateTable templates => database.GetTemplates();
@@ -56,11 +57,22 @@ public class BatteriesRechargedMod(
     TimeUtil timeUtil,
     HideoutTable hideoutTable,
     LocaleTable localeTable,
+    InventoryHelper inventoryHelper,
     SPTarkov.Server.Core.Routers.EventOutputHolder eventOutputHolder) : IOnLoad
 {
 #endif
     private const string Tag = "[BatteriesRecharged]";
     public const string BatterySlotName = "mod_battery";
+
+    /// <summary>The slot name of cell 1, 2, 3 or 4: "mod_battery", "mod_battery_2"...</summary>
+    public static string CellSlotName(int cell) => cell <= 1 ? BatterySlotName : $"{BatterySlotName}_{cell}";
+
+    /// <summary>Is this one of our battery slot names?</summary>
+    public static bool IsCellSlot(string? slot) =>
+        slot is not null && (slot == BatterySlotName || slot.StartsWith(BatterySlotName + "_", StringComparison.Ordinal));
+
+    /// <summary>The mod's own folder (config.json, devices.json).</summary>
+    internal static string ModFolder = "";
 
     internal static ModConfig LoadedConfig = new(); // read by DeviceSlotPass
     private ModConfig _config = new();
@@ -85,6 +97,8 @@ public class BatteriesRechargedMod(
         LootPackCheckPatch.Log = msg => logger.Info($"{Tag} {msg}");
         new LootPackCheckPatch().Enable(); // map loot: no pack reaches a raid short of batteries
         CreateMultimeter();
+        CreateSealedCell();
+        MakeTep300Tradeable();
         new MailPackPatch().Enable(); // packs sent by mail ("spt give", rewards) get their batteries
         if (LotsOfLootPackPatch.Target != null)
         {
@@ -118,9 +132,18 @@ public class BatteriesRechargedMod(
         // 2d. The Charging Station hideout area, and the patches that add it to profiles and let you take batteries out.
         ChargingStationArea.AddToDatabase(hideoutTable, localeTable, msg => logger.Info($"{Tag} {msg}"));
         ChargingStationProfilePatch.Log = msg => logger.Info($"{Tag} {msg}");
+        ChargingStationProfilePatch.IsDeveloper = profileHelper.IsDeveloperAccount;
         new ChargingStationProfilePatch().Enable();
         ChargingStationTakeOutPatch.Output = eventOutputHolder;
         new ChargingStationTakeOutPatch().Enable();
+
+        // 2e. Wireless devices: wireless bays (put in and take out with the sealed cell), and a cell for every wireless device.
+        WirelessBays.Output = eventOutputHolder;
+        WirelessBays.Inventory = inventoryHelper;
+        WirelessBays.Log = WirelessCells.Log = msg => { if (_config.DebugLogging) logger.Info($"{Tag} {msg}"); };
+        new WirelessBayPutPatch().Enable();
+        new WirelessStashPatch().Enable();
+        new WirelessLootPatch().Enable();
 
         // 3 and 4 (battery slots on devices, bot batteries) run later, in DeviceSlotPass,
         // so that devices from other mods are included.
@@ -178,7 +201,7 @@ public class BatteriesRechargedMod(
     /// <summary>Reads config.json from this mod's folder.</summary>
     private ModConfig LoadConfig()
     {
-        var modFolder = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
+        var modFolder = ModFolder = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
         try
         {
             return modHelper.GetJsonDataFromFile<ModConfig>(modFolder, "config.json") ?? new ModConfig();
@@ -266,6 +289,47 @@ public class BatteriesRechargedMod(
             logger.Error($"{Tag} Failed to create the multimeter: {string.Join("; ", result.Errors ?? [])}");
         else if (_config.DebugLogging)
             logger.Info($"{Tag} Created '{BatteryDefinitions.MultimeterName}' ({ItemIds.Multimeter})");
+    }
+
+    /// <summary>The sealed cell inside wireless devices: a copy of the AA battery (it holds a charge), hidden from sale.</summary>
+    private void CreateSealedCell()
+    {
+        var result = customItemService.CreateItemFromClone(new NewItemFromCloneDetails
+        {
+            ItemTplToClone = ItemIds.AABattery,
+            NewId = ItemIds.SealedCell,
+            ParentId = ItemIds.BatteryCategory,
+#if !SPT40
+            NewItemName = BatteryDefinitions.SealedCellName,
+#endif
+            OverrideProperties = new TemplateItemProperties { MaxResource = 100, Resource = 100, CanSellOnRagfair = false },
+            HandbookParentId = ItemIds.HandbookElectronics,
+            HandbookPriceRoubles = 1000,
+            FleaPriceRoubles = 1000,
+#if !SPT40
+            AddToHandbook = true,
+            AddToFleaPriceDb = true,
+#endif
+            Locales = new Dictionary<string, LocaleDetails>
+            {
+                ["en"] = new() { Name = BatteryDefinitions.SealedCellName, ShortName = BatteryDefinitions.SealedCellName, Description = BatteryDefinitions.SealedCellDescription },
+            },
+        }, Assembly.GetExecutingAssembly());
+        if (!result.Success) logger.Error($"{Tag} Failed to create the sealed cell: {string.Join("; ", result.Errors ?? [])}");
+    }
+
+    /// <summary>
+    /// The real Peltor TEP-300 is wireless (devices.json), but ships with no trader and no flea access
+    /// (vanilla CanSellOnRagfair is false and no trader carries it). Open both up instead of using a cloned item.
+    /// </summary>
+    private void MakeTep300Tradeable()
+    {
+        if (!templates.Items.TryGetValue(ItemIds.PeltorTep300, out var tep) || tep.Properties is null)
+        {
+            logger.Warning($"{Tag} Peltor TEP-300 not found: can't make it tradeable.");
+            return;
+        }
+        tep.Properties.CanSellOnRagfair = true;
     }
 
     /// <summary>

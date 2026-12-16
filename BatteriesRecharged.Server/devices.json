@@ -1,0 +1,50 @@
+// BatteriesRecharged devices. Restart the SPT server after a change.
+//
+// Which devices need batteries, which size, and how many cells.
+// Order of precedence: this file wins over other mods' "batteriesrecharged.json" files, which win over the built-in tables.
+// Only list what you want to ADD or CHANGE; everything not listed keeps its built-in value.
+//
+// "batteries": sizes "AA", "AAA", "CR123A", "CR2032", "18650", "D", or item IDs. Rechargeable cells of the same size fit too.
+// "cells":     1-4 battery slots. The device works only when every slot holds a charged battery.
+// "category":  names the drain hours in config.json (deviceRuntimeHours). Needed for items outside the categories below.
+// "hours":     hours one full charge lasts while on. Replaces the category hours for this device.
+// "wireless":  true = a sealed built-in cell instead of battery slots; charges in a wireless bay of the Charging Station (level 2).
+// "excluded":  item IDs that get no battery slot.
+{
+  "categories": {
+    "NightVision":       { "batteries": ["CR123A"], "cells": 1 },
+    "ThermalVision":     { "batteries": ["CR123A"], "cells": 1 },
+    "Flashlight":        { "batteries": ["CR123A"], "cells": 1 },
+    "TacticalCombo":     { "batteries": ["CR123A"], "cells": 1 },
+    "LightLaser":        { "batteries": ["CR123A"], "cells": 1 },
+    "SpecialScope":      { "batteries": ["CR123A"], "cells": 1 },
+    "Headphones":        { "batteries": ["AA"],     "cells": 1 },
+    "Collimator":        { "batteries": ["CR2032"], "cells": 1, "redDot": true },
+    "CompactCollimator": { "batteries": ["CR2032"], "cells": 1, "redDot": true }
+  },
+
+  "devices": {
+    // Devices with more than one cell
+    "5d10b49bd7ad1a1a560708b0": { "cells": 2 },                                // AN/PEQ-2 (2x AA)
+    "56def37dd2720bec348b456a": { "category": "TacticalCombo", "cells": 2 },   // SureFire X400 Ultra (2x CR123A)
+    "646f62fee779812413011ab7": { "cells": 2 },                                // Zenit 2D (2x D)
+    "63fc44e2429a8a166c7f61e6": { "category": "SpecialScope", "cells": 4 },    // Armasight Zeus-Pro 640 (4x CR123A)
+    "5c0558060db834001b735271": { "category": "NightVision", "cells": 4 },     // L3Harris GPNVG-18 (4x CR123A)
+    "5645bcc04bdc2d363b8b4572": { "category": "Headphones", "cells": 2 },      // Peltor ComTac II
+    "628e4e576d783146b124c64d": { "category": "Headphones", "cells": 2 },      // Peltor ComTac IV Hybrid
+    "66b5f693acff495a294927e3": { "category": "Headphones", "cells": 2 },      // Peltor ComTac V
+    "66b5f6985891c84aab75ca76": { "category": "Headphones", "cells": 2 },      // Peltor ComTac VI
+    "66b5f69ea7f72d197e70bcdb": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac V
+    "66b5f6a28ca68c6461709ed8": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac VI
+
+    // Wireless devices: a sealed built-in cell, charged on a wireless bay of the Charging Station (level 2)
+    "68bf405779c8186398099017": { "category": "Headphones", "wireless": true },                  // Peltor TEP-300 earbuds
+    "5d1b5e94d7ad1a2b865a96b0": { "category": "SpecialScope", "wireless": true },                // FLIR RS-32
+    "606f2696f2cb2e02a42aceb1": { "category": "ThermalVision", "wireless": true },               // MP-155 Ultima
+    "67641b461c2eb66ade05dba6": { "category": "SpecialScope", "wireless": true }                 // Cyclone Shakhin
+  },
+
+  "excluded": [
+    "5cebec38d7f00c00110a652a" // FN P90 Ring Sight
+  ]
+}

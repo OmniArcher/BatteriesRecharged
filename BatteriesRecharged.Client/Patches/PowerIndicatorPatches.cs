@@ -52,6 +52,7 @@ public enum BatteryAttributeId
 {
     Power = 91000,
     Battery,
+    Charge,
 }
 
 /// <summary>

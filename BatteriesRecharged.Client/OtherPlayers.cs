@@ -88,7 +88,7 @@ public static class OtherPlayers
                     if (charge.Value <= floor) continue;
                     // The server's multiplier only: the F12 test multiplier is for your own gear.
                     var perSecond = 100f / (Mathf.Max(0.01f, info.Hours) * 3600f) * settings.DrainMultiplier;
-                    charge.Value = Mathf.Max(floor, charge.Value - seconds * perSecond * charge.MaxResource / 100f);
+                    Power.DrainAll(device, seconds * perSecond * charge.MaxResource / 100f, floor);
                 }
             }
         }

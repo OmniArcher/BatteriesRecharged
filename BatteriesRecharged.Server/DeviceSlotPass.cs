@@ -46,42 +46,48 @@ public class DeviceSlotPass(
         var config = BatteriesRechargedMod.LoadedConfig;
         var fromMods = modItems.GetAllCachedModItemIds().Values.SelectMany(ids => ids).Select(id => id.ToString()).ToHashSet();
 
-        // Add a battery slot to every powered device.
+        // Which devices need batteries: built-in tables, other mods' drop-in files and our devices.json (see DeviceRegistry).
+        WirelessCells.Devices.Clear();
+        DeviceRegistry.Load(BatteriesRechargedMod.ModFolder, msg => logger.Info($"{Tag} {msg}"), msg => logger.Warning($"{Tag} {msg}"));
+
+        // Add the battery slots to every powered device.
         var perCategory = new Dictionary<string, int>();
         var slottedDevices = new Dictionary<string, string[]>(); // device ID → batteries that fit
         var modded = new List<string>();
         foreach (var (id, item) in templates.Items.ToList())
         {
             if (item.Type != "Item") continue; // skip category folders ("Node")
+            if (DeviceRegistry.Excluded.Contains(id)) continue;
+            DeviceRegistry.Devices.TryGetValue(id, out var listed);
             var category = FindDeviceCategory(item);
-            if (category is null) continue;
-            if (category.IsRedDot && !config.EnableRedDots) continue;
-            if (BatteryDefinitions.Excluded.Contains(id)) continue;
+            if (listed is null && category is null) continue;
+            if (listed is null && category!.IsRedDot && !config.EnableRedDots) continue;
+            if (listed is not null && category is { IsRedDot: true } && !config.EnableRedDots) continue;
 
-            var batteries = BatteryDefinitions.Overrides.TryGetValue(id, out var o) ? o : category.DefaultBatteries;
-            if (AddBatterySlot(id, batteries))
+            var categoryName = listed?.Category ?? category?.Name;
+            if (categoryName is null) { logger.Warning($"{Tag} Device {id} has no category (add \"category\" to its entry): skipped."); continue; }
+            var batteries = listed?.Batteries ?? category!.Batteries;
+            var cells = listed?.Cells ?? category!.Cells;
+            var wireless = listed?.Wireless ?? category?.Wireless ?? false;
+            if (wireless) { batteries = [ItemIds.SealedCell]; cells = 1; } // one sealed cell, locked in the device
+            if (!AddBatterySlots(id, batteries, cells, locked: wireless)) continue;
+
+            if (categoryName == BatteryDefinitions.RadioCategory && item.Properties is not null)
             {
-                perCategory[category.CategoryName] = perCategory.GetValueOrDefault(category.CategoryName) + 1;
-                slottedDevices[id] = batteries;
-                ClientConfigRouter.DeviceCategories[id] = category.CategoryName; // sent to the client plugin for drain
-                if (fromMods.Contains(id.ToString())) modded.Add($"{item.Name} ({id}) {category.CategoryName}");
+                // PRT bases its radios on a compass or a chain, which hold no slots in game. Move them to "functional mod",
+                // a class with slots (PRT itself does this for the battery mod it knows).
+                item.Parent = ItemIds.FunctionalModCategory;
+                item.Properties.RaidModdable = true;
+                item.Properties.CanPutIntoDuringTheRaid = true;
             }
-        }
-
-        // S&M PRT's radios (only present when that mod is installed). Their battery can be changed in raid.
-        foreach (var (id, radio) in BatteryDefinitions.Radios)
-        {
-            if (!templates.Items.TryGetValue(id, out var item) || item.Properties is null) continue;
-            if (!AddBatterySlot(id, radio.Batteries)) continue;
-            // PRT bases its radios on a compass or a chain, which hold no slots in game. Move them to "functional mod",
-            // a class with slots (PRT itself does this for the battery mod it knows).
-            item.Parent = ItemIds.FunctionalModCategory;
-            item.Properties.RaidModdable = true;
-            item.Properties.CanPutIntoDuringTheRaid = true;
-            perCategory[BatteryDefinitions.RadioCategory] = perCategory.GetValueOrDefault(BatteryDefinitions.RadioCategory) + 1;
-            slottedDevices[id] = radio.Batteries;
-            ClientConfigRouter.DeviceCategories[id] = BatteryDefinitions.RadioCategory;
-            modded.Add($"{item.Name} ({id}) {BatteryDefinitions.RadioCategory}");
+            perCategory[categoryName] = perCategory.GetValueOrDefault(categoryName) + 1;
+            slottedDevices[id] = batteries;
+            ClientConfigRouter.DeviceCategories[id] = categoryName; // sent to the client plugin for drain
+            ClientConfigRouter.DeviceCells[id] = cells;
+            if (listed?.Hours is { } hours) ClientConfigRouter.DeviceHours[id] = hours;
+            if (wireless) { ClientConfigRouter.WirelessDevices.Add(id); WirelessCells.Devices.Add(id); }
+            if (fromMods.Contains(id.ToString()) || categoryName == BatteryDefinitions.RadioCategory)
+                modded.Add($"{item.Name} ({id}) {categoryName}");
         }
 
         // The slot's label in the modding screen. The game looks up slot names as upper-case text keys (e.g. "MOD_BARREL").
@@ -91,12 +97,18 @@ public class DeviceSlotPass(
                 if (data is null) return data!;
                 data["MOD_BATTERY"] = "BATTERY";
                 data[BatteriesRechargedMod.BatterySlotName] = "BATTERY";
+                for (var cell = 2; cell <= DeviceRegistry.MaxCells; cell++)
+                {
+                    data[BatteriesRechargedMod.CellSlotName(cell).ToUpperInvariant()] = $"BATTERY {cell}";
+                    data[BatteriesRechargedMod.CellSlotName(cell)] = $"BATTERY {cell}";
+                }
                 return data;
             });
 
         var summary = string.Join(", ", perCategory.Select(kv => $"{kv.Key} {kv.Value}"));
         var total = perCategory.Values.Sum();
         logger.Success($"{Tag} Server side loaded: {BatteryDefinitions.NewBatteries.Length} batteries added.");
+        logger.Info($"{Tag} Wireless devices (sealed cell): {WirelessCells.Devices.Count}.");
         logger.Info($"{Tag} Battery slots: {total - modded.Count} vanilla, {modded.Count} modded devices ({summary}).");
         if (config.DebugLogging)
             foreach (var line in modded) logger.Info($"{Tag} Modded device given a battery slot: {line}");
@@ -138,24 +150,23 @@ public class DeviceSlotPass(
     /// Walks up an item's category tree (e.g. PVS-14 → NightVision → SpecialItem → Item)
     /// and returns the first device category we handle, or null if it isn't a powered device.
     /// </summary>
-    private BatteryDefinitions.DeviceCategory? FindDeviceCategory(TemplateItem item)
+    private CategorySpec? FindDeviceCategory(TemplateItem item)
     {
         var current = item;
         for (var depth = 0; depth < 20; depth++) // depth limit guards against a broken tree from a bad mod
         {
             if (!templates.Items.TryGetValue(current.Parent, out var parent)) return null;
-            var match = BatteryDefinitions.Categories.FirstOrDefault(c => c.CategoryName == parent.Name);
-            if (match is not null) return match;
+            if (DeviceRegistry.Categories.TryGetValue(parent.Name ?? "", out var match)) return match;
             current = parent;
         }
         return null;
     }
 
     /// <summary>
-    /// Adds an optional "mod_battery" slot to a device. The slot only accepts the listed batteries.
+    /// Adds the optional battery slots to a device: "mod_battery", then "mod_battery_2" and so on for devices with several cells. They only accept the listed batteries.
     /// Returns true if the slot was added.
     /// </summary>
-    private bool AddBatterySlot(string deviceId, string[] allowedBatteries)
+    private bool AddBatterySlots(string deviceId, string[] allowedBatteries, int cells, bool locked = false)
     {
         if (!templates.Items.TryGetValue(deviceId, out var device) || device.Properties is null)
         {
@@ -170,26 +181,31 @@ public class DeviceSlotPass(
             return false;
         }
 
-        slots.Add(new Slot
+        for (var cell = 1; cell <= cells; cell++)
         {
-            Name = BatteriesRechargedMod.BatterySlotName,
-            Id = LootAndTraders.StableId(deviceId + BatteriesRechargedMod.BatterySlotName),
-            Parent = deviceId,
-            Properties = new SlotProperties
+            var slotName = BatteriesRechargedMod.CellSlotName(cell);
+            slots.Add(new Slot
             {
-                Filters =
-                [
-                    new SlotFilter
-                    {
-                        Shift = 0,
-                        Filter = allowedBatteries.Select(id => new MongoId(id)).ToHashSet(),
-                    },
-                ],
-            },
-            Required = false,          // the device can exist without a battery (it just won't turn on)
-            MergeSlotWithChildren = false,
-            Prototype = SlotPrototype,
-        });
+                Name = slotName,
+                Id = LootAndTraders.StableId(deviceId + slotName),
+                Parent = deviceId,
+                Properties = new SlotProperties
+                {
+                    Filters =
+                    [
+                        new SlotFilter
+                        {
+                            Shift = 0,
+                            Locked = locked ? true : null, // wireless devices: the sealed cell cannot be taken out or swapped
+                            Filter = allowedBatteries.Select(id => new MongoId(id)).ToHashSet(),
+                        },
+                    ],
+                },
+                Required = false,          // the device can exist without a battery (it just won't turn on)
+                MergeSlotWithChildren = false,
+                Prototype = SlotPrototype,
+            });
+        }
         device.Properties.Slots = slots;
 
         return true;

@@ -41,6 +41,10 @@ public record ClientDevice
 {
     [JsonPropertyName("category")] public string Category { get; init; } = "";
     [JsonPropertyName("hours")] public double Hours { get; init; }
+    /// <summary>How many battery cells (slots) the device has.</summary>
+    [JsonPropertyName("cells")] public int Cells { get; init; } = 1;
+    /// <summary>Wireless: the device has a built-in cell and charges on a wireless bay.</summary>
+    [JsonPropertyName("wireless")] public bool Wireless { get; init; }
 }
 
 /// <summary>
@@ -59,6 +63,9 @@ public class ClientConfigRouter(JsonUtil jsonUtil)
 {
     /// <summary>Filled in by the mod at startup: device ID → category name, for every device given a battery slot.</summary>
     public static readonly Dictionary<string, string> DeviceCategories = new();
+    public static readonly Dictionary<string, int> DeviceCells = new();
+    public static readonly Dictionary<string, double> DeviceHours = new();
+    public static readonly HashSet<string> WirelessDevices = [];
     public static ModConfig Config = new();
 
     private static ClientConfig Build() => new()
@@ -72,10 +79,12 @@ public class ClientConfigRouter(JsonUtil jsonUtil)
             kv => new ClientDevice
             {
                 Category = kv.Value,
-                Hours = BatteryDefinitions.Radios.TryGetValue(kv.Key, out var radio) ? radio.Hours // S&M PRT's own runtime
+                Cells = DeviceCells.GetValueOrDefault(kv.Key, 1),
+                Wireless = WirelessDevices.Contains(kv.Key),
+                Hours = DeviceHours.TryGetValue(kv.Key, out var own) ? own // this device's own runtime (S&M PRT radios, devices.json)
                     : Config.DeviceRuntimeHours.TryGetValue(kv.Value, out var h) ? Math.Max(0.01, h) : 5,
             }),
-        ChargeHours = BatteryDefinitions.ChargeableIds.ToDictionary(id => id, id => Config.ChargeHoursFor(id)), // with the multimeter
+        ChargeHours = BatteryDefinitions.ChargeableIds.Append(ItemIds.SealedCell).ToDictionary(id => id, id => Config.ChargeHoursFor(id)), // with the multimeter and the sealed cell
         MultimeterUsePercent = Config.MultimeterUsePercent,
         MultimeterIntellectXp = Config.MultimeterIntellectXp,
     };

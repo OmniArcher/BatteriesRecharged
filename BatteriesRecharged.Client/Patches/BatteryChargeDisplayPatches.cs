@@ -28,10 +28,14 @@ public static class BatteryChargeDisplay
 
     public static bool IsRechargeable(Item item) =>
         item != null && !Multimeter.Is(item) && // the multimeter charges in the station too, but it isn't a battery
-        ServerSettings.Get()?.ChargeHours.ContainsKey(item.TemplateId.ToString()) == true;
+        (ServerSettings.Get()?.ChargeHours.ContainsKey(item.TemplateId.ToString()) == true || Power.IsWireless(item));
 
     public static bool IsBattery(Item item) =>
         item != null && (Disposables.Contains(item.TemplateId.ToString()) || IsRechargeable(item));
+
+    /// <summary>The item's own charge: a loose battery's own component, or a wireless device's sealed cell.</summary>
+    public static ResourceComponent Charge(Item item) =>
+        Power.IsWireless(item) ? Power.BatteryCharge(item) : item?.GetItemComponent<ResourceComponent>();
 
     /// <summary>Can you see this battery's charge right now?</summary>
     public static bool Visible(Item item)
@@ -63,21 +67,51 @@ public class BatteryExaminePatch : ModulePatch
         {
             var item = itemContext?.Item;
             if (!BatteryChargeDisplay.IsBattery(item)) return;
-            var charge = item.GetItemComponent<ResourceComponent>();
+            var charge = BatteryChargeDisplay.Charge(item);
             if (charge == null) return;
-            foreach (var attribute in item.Attributes)
+
+            string ValueText() => BatteryChargeDisplay.Visible(item)
+                ? BatteryChargeDisplay.Percent(charge)
+                : BatteryMemory.Recall(item) is { } known
+                    ? $"~{Mathf.FloorToInt(known + 0.001f)}% (measured)"
+                    : BatteryChargeDisplay.Hidden(item);
+
+            if (Power.IsWireless(item))
             {
-                if (attribute.Id is not EItemAttributeId id || id != EItemAttributeId.Resource) continue;
-                // Worked out each time the window draws, so the F12 setting and the station level apply at once.
-                attribute.StringValue = () => BatteryChargeDisplay.Visible(item)
-                    ? BatteryChargeDisplay.Percent(charge)
-                    : BatteryMemory.Recall(item) is { } known
-                        ? $"~{Mathf.FloorToInt(known + 0.001f)}% (measured)"
-                        : BatteryChargeDisplay.Hidden(item);
-                attribute.DisplayType = () => BatteryChargeDisplay.Visible(item)
-                    ? EItemAttributeDisplayType.FullBar
-                    : EItemAttributeDisplayType.Compact; // no bar: the bar would give the charge away
+                // A wireless device's cell is locked inside it and can never be examined on its own, so the game
+                // never gives the device itself a "Resource" line. Add one, the same way PowerExaminePatch adds its
+                // POWER/BATTERY lines: a custom attribute ID, not a real EItemAttributeId.
+                //
+                // The label text itself must not be the single word "Charge": the vanilla locale file has an
+                // unrelated entry "Charge": "Bolt" (English), and whatever draws this row resolves the label through
+                // the locale table when a matching key exists, showing "Bolt" instead of our text ("BOLT" in the
+                // examine window's small-caps style). "Battery Charge" cannot collide with any single-word key.
+                item.Attributes ??= new List<ItemAttribute>();
+                if (!item.Attributes.Exists(a => a.Id is BatteryAttributeId mine && mine == BatteryAttributeId.Charge))
+                {
+                    item.Attributes.Add(new ItemAttribute(BatteryAttributeId.Charge)
+                    {
+                        Name = "BATTERY CHARGE",
+                        DisplayNameFunc = () => "Battery Charge",
+                        Base = () => 0f,
+                        StringValue = ValueText,
+                        DisplayType = () => EItemAttributeDisplayType.Compact,
+                    });
+                }
+                return;
             }
+
+            // A real battery: rename its own native "Resource" line instead of adding a new one.
+            ItemAttribute attribute = null;
+            foreach (var a in item.Attributes)
+                if (a.Id is EItemAttributeId id && id == EItemAttributeId.Resource) { attribute = a; break; }
+            if (attribute == null) return;
+
+            // Worked out each time the window draws, so the F12 setting and the station level apply at once.
+            // Not the single word "Charge": see the comment above the wireless-device branch.
+            attribute.Name = "Battery Charge";
+            attribute.StringValue = ValueText;
+            attribute.DisplayType = () => EItemAttributeDisplayType.Compact; // text only, no bar
         }
         catch (Exception e)
         {
@@ -99,8 +133,11 @@ public class BatteryCellValuePatch : ModulePatch
         {
             var item = __instance.Item;
             var meter = Multimeter.Is(item); // it has a screen: its own charge always shows
+            // A wireless device's grid icon gets its charge from the examine window's attribute row instead
+            // (BatteryExaminePatch); showing it here too would read as a duplicate on the same screen.
+            if (Power.IsWireless(item)) return;
             if (!meter && !BatteryChargeDisplay.IsBattery(item) || !__instance.Examined) return;
-            var charge = item.GetItemComponent<ResourceComponent>();
+            var charge = meter ? item.GetItemComponent<ResourceComponent>() : BatteryChargeDisplay.Charge(item);
             if (charge == null || charge.MaxResource <= 0f) return;
             if (meter || BatteryChargeDisplay.Visible(item))
                 __instance.UpdateItemValue($"<color=#dadabc>{BatteryChargeDisplay.Percent(charge)}</color>");

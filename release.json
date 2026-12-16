@@ -1,0 +1,42 @@
+{
+  "name": "BatteriesRecharged",
+  "versionFrom": "BatteriesRecharged.Client/BatteriesRecharged.Client.csproj",
+  "targets": [
+    {
+      "label": "4.1.x", "sptDir": "D:\\Spt", "bin": "bin", "props": [],
+      "projects": ["BatteriesRecharged.Client", "BatteriesRecharged.Fika.Client", "BatteriesRecharged.ThatsLit.Client", "BatteriesRecharged.Server"],
+      "files": {
+        "BepInEx/plugins/BatteriesRecharged": [
+          "BatteriesRecharged.Client/{bin}/Release/netstandard2.1/BatteriesRecharged.Client.dll",
+          "BatteriesRecharged.Fika.Client/{bin}/Release/netstandard2.1/BatteriesRecharged.Fika.dll",
+          "BatteriesRecharged.ThatsLit.Client/{bin}/Release/netstandard2.1/BatteriesRecharged.ThatsLit.dll",
+          "Art/Unity/Bundles/batteriesrecharged.bundle",
+          "Art/Sound/beep2.mp3"
+        ],
+        "SPT_Runtime/user/mods/BatteriesRecharged": [
+          "BatteriesRecharged.Server/{bin}/Release/net10.0/BatteriesRecharged.Server.dll",
+          "BatteriesRecharged.Server/config.json",
+          "BatteriesRecharged.Server/devices.json",
+          "LICENSE", "README.md", "CHANGELOG.md"
+        ]
+      }
+    },
+    {
+      "label": "4.0.x", "sptDir": "D:\\SPT4.0", "bin": "bin40", "props": ["-p:Spt40=true"],
+      "projects": ["BatteriesRecharged.Client", "BatteriesRecharged.Server"],
+      "files": {
+        "BepInEx/plugins/BatteriesRecharged": [
+          "BatteriesRecharged.Client/{bin}/Release/netstandard2.1/BatteriesRecharged.Client.dll",
+          "Art/Unity/Bundles/batteriesrecharged.bundle",
+          "Art/Sound/beep2.mp3"
+        ],
+        "SPT/user/mods/BatteriesRecharged": [
+          "BatteriesRecharged.Server/{bin}/Release/net9.0/BatteriesRecharged.Server.dll",
+          "BatteriesRecharged.Server/config.json",
+          "BatteriesRecharged.Server/devices.json",
+          "LICENSE", "README.md", "CHANGELOG.md"
+        ]
+      }
+    }
+  ]
+}

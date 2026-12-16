@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using EFT.InventoryLogic;
 using Newtonsoft.Json;
+using UnityEngine;
 using SPT.Common.Http;
 
 namespace BatteriesRecharged.Client;
@@ -31,6 +32,8 @@ public class DeviceInfo
 {
     [JsonProperty("category")] public string Category = "";
     [JsonProperty("hours")] public float Hours = 5f;
+    [JsonProperty("cells")] public int Cells = 1;
+    [JsonProperty("wireless")] public bool Wireless;
 }
 
 /// <summary>
@@ -101,9 +104,34 @@ public static class Power
     /// <summary>The name of the battery slot the server mod adds to every powered device.</summary>
     public const string SlotName = "mod_battery";
 
-    /// <summary>The device's battery slot, or null if it isn't a powered device.</summary>
+    /// <summary>Is this one of our battery slots ("mod_battery", or "mod_battery_2" and up for devices with several cells)?</summary>
+    public static bool IsCellSlot(string slotId) =>
+        slotId != null && (slotId == SlotName || slotId.StartsWith(SlotName + "_", StringComparison.Ordinal));
+
+    /// <summary>The device's battery slot (the first one), or null if it isn't a powered device.</summary>
     public static Slot BatterySlot(Item device) =>
         (device as CompoundItem)?.Slots?.FirstOrDefault(s => s.ID == SlotName);
+
+    /// <summary>Every battery slot of the device, in order (one for most devices, up to four for some).</summary>
+    public static List<Slot> CellSlots(Item device)
+    {
+        var result = new List<Slot>(1);
+        var slots = (device as CompoundItem)?.Slots;
+        if (slots == null) return result;
+        foreach (var slot in slots)
+            if (IsCellSlot(slot.ID)) result.Add(slot);
+        return result;
+    }
+
+    /// <summary>Is this a wireless device (sealed built-in cell, charged in a wireless bay)?</summary>
+    public static bool IsWireless(Item device)
+    {
+        var settings = ServerSettings.Get();
+        return device != null && settings != null && settings.Devices.TryGetValue(device.TemplateId.ToString(), out var info) && info.Wireless;
+    }
+
+    /// <summary>How many battery slots the device has (0 = not a powered device).</summary>
+    public static int CellCount(Item device) => CellSlots(device).Count;
 
     /// <summary>The device's category (e.g. "NightVision"). Null if it isn't a powered device, or the server hasn't answered yet.</summary>
     public static string Category(Item device)
@@ -119,9 +147,47 @@ public static class Power
         return category == "Collimator" || category == "CompactCollimator";
     }
 
-    /// <summary>The charge of the battery in the device (null = no battery).</summary>
-    public static ResourceComponent BatteryCharge(Item device) =>
-        BatterySlot(device)?.ContainedItem?.GetItemComponent<ResourceComponent>();
+    /// <summary>
+    /// The charge of the battery in the device (null = no battery). With several cells: the weakest cell, and null
+    /// while any slot is empty, because the device needs every cell.
+    /// </summary>
+    public static ResourceComponent BatteryCharge(Item device)
+    {
+        var slots = CellSlots(device);
+        ResourceComponent weakest = null;
+        foreach (var slot in slots)
+        {
+            var charge = slot.ContainedItem?.GetItemComponent<ResourceComponent>();
+            if (charge == null) return null;
+            if (weakest == null || charge.Value < weakest.Value) weakest = charge;
+        }
+        return weakest;
+    }
+
+    /// <summary>The slot to refill first: an empty one, otherwise the cell with the least charge.</summary>
+    public static Slot WeakestSlot(Item device)
+    {
+        Slot weakest = null;
+        var weakestValue = float.MaxValue;
+        foreach (var slot in CellSlots(device))
+        {
+            if (slot.ContainedItem == null) return slot;
+            var charge = slot.ContainedItem.GetItemComponent<ResourceComponent>();
+            var value = charge?.Value ?? 0f;
+            if (weakest == null || value < weakestValue) { weakest = slot; weakestValue = value; }
+        }
+        return weakest;
+    }
+
+    /// <summary>Takes charge off every cell of the device (they drain together), never below "floor".</summary>
+    public static void DrainAll(Item device, float amount, float floor = 0f)
+    {
+        foreach (var slot in CellSlots(device))
+        {
+            var charge = slot.ContainedItem?.GetItemComponent<ResourceComponent>();
+            if (charge != null) charge.Value = Mathf.Max(floor, charge.Value - amount);
+        }
+    }
 
     /// <summary>Why an unpowered device doesn't switch on.</summary>
     public static string NoPowerText(Item device) => DeviceCondition.IsBroken(device) ? "broken" : "no power";
@@ -136,7 +202,7 @@ public static class Power
         var slot = BatterySlot(device);
         if (slot == null) return true;
         if (DeviceCondition.IsBroken(device)) return false;
-        var charge = slot.ContainedItem?.GetItemComponent<ResourceComponent>();
+        var charge = BatteryCharge(device);
         return charge != null && charge.Value > 0.001f;
     }
 }

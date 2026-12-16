@@ -83,7 +83,7 @@ public class QuickBatteryChange : MonoBehaviour
         spare = null;
         var devices = WornSlots.Select(s => player.Equipment.GetSlot(s).ContainedItem).Where(i => i != null).SelectMany(i => i.GetAllItems()).ToList();
         if (player.HandsController?.Item is Weapon weapon) devices.AddRange(weapon.GetAllItems());
-        devices = devices.Where(d => Power.BatterySlot(d) != null && PowerSwitch.IsOn(d)) // not those you switched off
+        devices = devices.Where(d => Power.BatterySlot(d) != null && !Power.IsWireless(d) && PowerSwitch.IsOn(d)) // not those you switched off
             .OrderBy(BatteriesRechargedApi.GetBatteryPercent).ToList(); // no power first (LINQ keeps the order of equals)
         if (devices.Count == 0)
         {
@@ -94,8 +94,8 @@ public class QuickBatteryChange : MonoBehaviour
         var spares = Spares(player);
         foreach (var d in devices)
         {
-            var slot = Power.BatterySlot(d);
-            var now = BatteriesRechargedApi.GetBatteryPercent(d);
+            var slot = Power.WeakestSlot(d); // several cells: change the weakest one
+            var now = Percent(slot.ContainedItem);
             var best = spares.Where(s => slot.CheckCompatibility(s) && Percent(s) > now + 1f).OrderByDescending(Percent).FirstOrDefault();
             if (best == null) continue;
             device = d;
@@ -115,7 +115,7 @@ public class QuickBatteryChange : MonoBehaviour
 
     private static float Percent(Item battery)
     {
-        var charge = battery.GetItemComponent<ResourceComponent>();
+        var charge = battery?.GetItemComponent<ResourceComponent>();
         return charge == null || charge.MaxResource <= 0f ? 0f : charge.Value / charge.MaxResource * 100f;
     }
 
@@ -135,7 +135,7 @@ public class QuickBatteryChange : MonoBehaviour
             opened = true; // no countdown panel on the HUD: the lowered weapon shows that you're busy
 
             // Sounds instead of a HUD message: take the old battery out, take the spare from the rig, click it in.
-            var old = Power.BatterySlot(device)?.ContainedItem;
+            var old = Power.WeakestSlot(device)?.ContainedItem;
             var oldOutPlayed = false;
             var spareTakenPlayed = false;
             var seconds = Duration(player);
@@ -247,7 +247,7 @@ public class QuickBatteryChange : MonoBehaviour
     private static async Task<IResult> Install(Player player, Item device, Item spare)
     {
         var controller = player.InventoryController;
-        var slot = Power.BatterySlot(device);
+        var slot = Power.WeakestSlot(device);
         if (slot == null || !(spare.CurrentAddress?.Container is Grid)) return new FailedResult("the battery or the device has moved");
 
         var target = slot.CreateItemAddress();

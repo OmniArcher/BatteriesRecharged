@@ -43,6 +43,9 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
         foreach (var offer in BatteryDefinitions.MultimeterOffers)
             if (AddOffer(offer, ItemIds.Multimeter, pack: null)) added++;
 
+        foreach (var offer in BatteryDefinitions.Tep300Offers)
+            if (AddOffer(offer, ItemIds.PeltorTep300, pack: null)) added++;
+
         return added;
     }
 

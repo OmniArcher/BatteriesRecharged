@@ -67,9 +67,9 @@ public static class ChargingStationArea
     /// <summary>Bays at max level. Profiles get this many slots up front; each level's bonus unlocks some of them.</summary>
     public static int MaxSlots => Levels.Sum(l => l.NewSlots);
 
-    /// <summary>Only rechargeable batteries fit in the bays.</summary>
+    /// <summary>Only rechargeable batteries fit in the plain bays. The multimeter and wireless devices get their own bays (WirelessBays).</summary>
     private static List<string> SlotFilter =>
-        BatteryDefinitions.ChargeableIds.ToList(); // rechargeable batteries and the multimeter
+        BatteryDefinitions.RechargeableBatteryIds.ToList();
 
     public static void AddToDatabase(HideoutTable hideout, LocaleTable locales, Action<string> log)
     {
@@ -163,13 +163,17 @@ public static class ChargingStationArea
         Improvements = [],
     };
 
+    /// <summary>The top level number (3): every prerequisite is already met, used for new SPT Developer profiles.</summary>
+    public static int MaxLevel => Levels[^1].Number;
+
     /// <summary>
-    /// Makes sure a profile's hideout has the Charging Station (added at level 0 if missing), with all its bays.
+    /// Makes sure a profile's hideout has the Charging Station (added if missing), with all its bays.
     /// Like the game's other slot stations, the profile holds every bay up front (numbered 0..MaxSlots-1);
     /// the level bonuses decide how many the game lets you use.
+    /// A newly added area starts at level 0, or at MaxLevel for an SPT Developer profile.
     /// Returns a description of what changed, or null if nothing did.
     /// </summary>
-    public static string? EnsureInProfile(PmcData pmc)
+    public static string? EnsureInProfile(PmcData pmc, bool developer = false)
     {
         var areas = pmc.Hideout?.Areas;
         if (areas is null) return null;
@@ -178,10 +182,11 @@ public static class ChargingStationArea
         var area = areas.FirstOrDefault(a => a.Type == AreaType);
         if (area is null)
         {
+            var level = developer ? MaxLevel : 0;
             area = new BotHideoutArea
             {
                 Type = AreaType,
-                Level = 0,
+                Level = level,
                 Active = true,
                 PassiveBonusesEnabled = true,
                 CompleteTime = 0,
@@ -189,12 +194,12 @@ public static class ChargingStationArea
                 Slots = [],
             };
             areas.Add(area);
-            changed = "added the Charging Station";
+            changed = level > 0 ? $"added the Charging Station at level {level} (SPT Developer profile)" : "added the Charging Station";
         }
 
         area.Slots ??= [];
         var added = 0;
-        for (var i = 0; i < MaxSlots; i++)
+        for (var i = 0; i < MaxSlots + WirelessBays.Count; i++) // battery bays, then the wireless bays
         {
             if (area.Slots.Any(s => s.LocationIndex == i)) continue;
             area.Slots.Add(new HideoutSlot { LocationIndex = i });
@@ -216,14 +221,22 @@ public class ChargingStationProfilePatch : AbstractPatch
 {
     public static Action<string> Log = _ => { };
 
+    /// <summary>ProfileHelper.IsDeveloperAccount, set by BatteriesRechargedMod.</summary>
+    public static Func<MongoId, bool>? IsDeveloper;
+
     protected override MethodBase? GetTargetMethod() =>
         AccessTools.Method(typeof(ProfileFixerService), nameof(ProfileFixerService.AddMissingHideoutBonusesToProfile));
 
     [PatchPrefix]
     public static void Prefix(PmcData pmcProfile)
     {
-        if (ChargingStationArea.EnsureInProfile(pmcProfile) is { } changed)
+        var developer = pmcProfile.SessionId is { } sessionId && (IsDeveloper?.Invoke(sessionId) ?? false);
+        Log($"Charging Station: profile {pmcProfile.Id}, sessionId={pmcProfile.SessionId}, developer={developer}, " +
+            $"areaAlreadyPresent={ChargingStationArea.FindInProfile(pmcProfile) is not null}.");
+        if (ChargingStationArea.EnsureInProfile(pmcProfile, developer) is { } changed)
             Log($"Charging Station: {changed} in profile {pmcProfile.Id}.");
+        if (WirelessCells.FillProfile(pmcProfile) is { } cells)
+            Log($"Wireless devices in profile {pmcProfile.Id}: {cells}.");
     }
 }
 
@@ -258,6 +271,7 @@ public class ChargingStationTakeOutPatch : AbstractPatch
             __result = output;
             return false;
         }
+        if (WirelessBays.TakeOut(pmcData, request, sessionID, ref __result)) return false; // a wireless bay: device and cell together
 
         __result = (ItemEventRouterResponse)RemoveResourceFromArea.Invoke(__instance, [sessionID, pmcData, request, output, area])!;
         return false;

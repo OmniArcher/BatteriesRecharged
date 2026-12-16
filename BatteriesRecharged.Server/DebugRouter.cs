@@ -41,8 +41,9 @@ public class DebugRouter(JsonUtil jsonUtil, ProfileHelper profileHelper, MailSen
                 ValueTask.FromResult(GiveTestKit(mail, logger, sessionId))),
     ])
 {
+    // Includes the sealed cell, so wireless devices (earbuds, TEP-300, FLIR RS-32, Ultima, Shakhin) can be drained too.
     private static readonly HashSet<string> BatteryIds =
-        [..BatteryDefinitions.NewBatteries.Select(b => b.Id), ..BatteryDefinitions.VanillaBatteries, ItemIds.Multimeter];
+        [..BatteryDefinitions.NewBatteries.Select(b => b.Id), ..BatteryDefinitions.VanillaBatteries, ItemIds.Multimeter, ItemIds.SealedCell];
 
     /// <summary>The test kit: (item, charge) pairs. Each item is one stack of 1 with its own charge.</summary>
     private static readonly (string Template, double Charge)[] Kit =
