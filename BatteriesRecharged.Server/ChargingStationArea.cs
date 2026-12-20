@@ -161,6 +161,9 @@ public static class ChargingStationArea
         AutoUpgrade = false,
         DisplayInterface = true,
         Improvements = [],
+#if SPT5
+        Container = "", // required on 5.0; vanilla stages without a container have ""
+#endif
     };
 
     /// <summary>The top level number (3): every prerequisite is already met, used for new SPT Developer profiles.</summary>
@@ -175,6 +178,9 @@ public static class ChargingStationArea
     /// </summary>
     public static string? EnsureInProfile(PmcData pmc, bool developer = false)
     {
+#if SPT5
+        return null; // no Charging Station on 5.0 yet, so profiles must not get its area
+#endif
         var areas = pmc.Hideout?.Areas;
         if (areas is null) return null;
 

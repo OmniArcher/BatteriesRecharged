@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1
+
+- **Fixed pack icons**: battery pack inventory icons showed a plain white card that hid the batteries. The icons now show
+  the card with the batteries visible. The 3D preview and inspect view are unchanged.
+- **Fixed the CR2032 icon**: it was too bright (a plain white disc). It is dimmed in the icon only.
+- **Double left click** on a battery pack now opens the inspect window, like other items.
+- **devices.json**: one line per device with the item ID: `"<item ID>": { "cells": 2, "cellType": ["AA", "AAA"] }`.
+  Categories take `cellType` too. The old `batteries` name and the `devices` section still work.
+
 ## 1.3.0
 
 - **Wireless devices**: the Peltor TEP-300 earbuds (now sold by Mechanic and tradeable on the flea market), FLIR RS-32,

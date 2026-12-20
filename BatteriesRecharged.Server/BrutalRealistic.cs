@@ -154,7 +154,11 @@ public class ComponentWearGogglePatch : AbstractPatch
                 props.Durability = 100;
                 props.MaxDurability = 100;
                 props.RepairSpeed = OpticsMarker;
+#if SPT5 // not nullable on 5.0
+                props.RepairCost = props.RepairCost > 0 ? Math.Min(props.RepairCost, 6) : 6;
+#else
                 props.RepairCost = props.RepairCost is > 0 ? Math.Min(props.RepairCost.Value, 6) : 6;
+#endif
                 props.MinRepairDegradation ??= 0;
                 props.MaxRepairDegradation ??= 0.012;
                 props.MinRepairKitDegradation ??= 0;

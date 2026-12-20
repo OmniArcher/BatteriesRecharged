@@ -48,11 +48,13 @@ public class ItemModelPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(Item item, ref Task<GameObject> __result)
     {
-        __result = AfterCreate(__result, item);
+        // The icon renderer (ItemIconCreator.RenderModel) calls this synchronously, so it is on the stack here.
+        var icon = new System.Diagnostics.StackTrace().ToString().Contains("ItemIconCreator");
+        __result = AfterCreate(__result, item, icon);
     }
 
     // Runs when the game's task is done (at once if it already is), on the game's main thread.
-    private static async Task<GameObject> AfterCreate(Task<GameObject> create, Item item)
+    private static async Task<GameObject> AfterCreate(Task<GameObject> create, Item item, bool icon)
     {
         var go = await create;
         if (go == null) return go;
@@ -60,7 +62,7 @@ public class ItemModelPatch : ModulePatch
         {
             var swap = go.GetComponent<ItemModelSwap>();
             if (item != null && Models.TryGetValue(item.TemplateId.ToString(), out var model))
-                (swap ?? go.AddComponent<ItemModelSwap>()).Show(model);
+                (swap ?? go.AddComponent<ItemModelSwap>()).Show(model, icon);
             else if (swap != null)
                 swap.Restore();
         }
@@ -83,19 +85,46 @@ internal class ItemModelSwap : MonoBehaviour
     private GameObject _model;
     private string _name;
 
-    public void Show(string name)
+    private Quaternion _fitRotation = Quaternion.identity;
+
+    public void Show(string name, bool icon)
     {
         if (_originals == null)
             _originals = GetComponentsInChildren<Renderer>(true).ToArray();
         foreach (var r in _originals) if (r != null) r.forceRenderingOff = true;
-        if (_model != null && _name == name) { _model.SetActive(true); return; }
+        if (_model != null && _name == name) { _model.SetActive(true); ApplyPose(icon); return; }
         if (_model != null) Destroy(_model);
         _model = ModelBundle.Spawn(name, transform);
         _name = name;
         if (_model == null) { Restore(); return; }
         Fit();
+        ApplyPose(icon);
         Plugin.Verbose($"Models: '{gameObject.name}' shows {name}.");
     }
+
+    // In an inventory icon the clear blister draws as opaque white and hides the batteries (the icon camera
+    // doesn't blend it), so it is left out of icons. Everywhere else it stays.
+    private void ApplyPose(bool icon)
+    {
+        _model.transform.localRotation = _fitRotation;
+        _model.transform.localPosition = _fitCenter - _fitRotation * _oursCenter;
+        // The CR2032 is a flat steel disc seen face on: in the icon it blows out to white. Dimmed for icons only.
+        var dim = icon && _name == "Cell_CR2032";
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_Color", new Color(0.6f, 0.6f, 0.6f, 1f));
+        block.SetColor("_SpecColor", new Color(0.25f, 0.25f, 0.25f, 1f));
+        block.SetColor("_ReflectColor", new Color(0.05f, 0.05f, 0.05f, 0.5f));
+        foreach (var r in _model.GetComponentsInChildren<Renderer>(true))
+        {
+            r.SetPropertyBlock(dim ? block : null);
+            if (!r.name.StartsWith("Blister") && !r.sharedMaterials.Any(m => m != null && m.name.StartsWith("Blister")))
+                continue;
+            r.forceRenderingOff = icon;
+        }
+    }
+
+    private Vector3 _fitCenter;
+    private Vector3 _oursCenter;
 
     public void Restore()
     {
@@ -120,8 +149,9 @@ internal class ItemModelSwap : MonoBehaviour
         if (Vector3.Dot(Vector3.Cross(cols[0], cols[1]), cols[2]) < 0) cols[from[2]] = -cols[from[2]];
         var rotation = Quaternion.LookRotation(cols[2], cols[1]);
 
-        _model.transform.localRotation = rotation;
-        _model.transform.localPosition = target.center - rotation * ours.center;
+        _fitRotation = rotation;
+        _fitCenter = target.center;
+        _oursCenter = ours.center;
     }
 
     private static Vector3 Axis(int i) => i == 0 ? Vector3.right : i == 1 ? Vector3.up : Vector3.forward;

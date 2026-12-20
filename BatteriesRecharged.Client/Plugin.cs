@@ -49,7 +49,7 @@ public class Plugin : BaseUnityPlugin
     // Same ID as the server mod, so it's clear they belong together.
     public const string Guid = "com.omnia.batteriesrecharged";
     public const string Name = "OmniArcher-BatteriesRecharged"; // the Forge wants "Author-ModName"
-    public const string Version = "1.3.0";
+    public const string Version = "1.3.1";
 
     /// <summary>Our logger. Lines go to BepInEx\LogOutput.log (and the BepInEx console, if it's turned on).</summary>
     internal static ManualLogSource Log;
@@ -376,6 +376,7 @@ public class Plugin : BaseUnityPlugin
         new PackUnpackActivePatch().Enable();
         new PackUnpackRunPatch().Enable();
         new PackOpenBlockPatch().Enable();
+        new PackDoubleClickPatch().Enable();
         new PackTradeablePatch().Enable();
         new PackWorldSearchPatch().Enable();
 

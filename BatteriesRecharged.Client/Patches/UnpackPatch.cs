@@ -9,6 +9,9 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using HarmonyLib;
 using SPT.Reflection.Patching;
+using UnityEngine.EventSystems;
+using Input = UnityEngine.Input;
+using KeyCode = UnityEngine.KeyCode;
 
 namespace BatteriesRecharged.Client.Patches;
 
@@ -190,6 +193,26 @@ public class PackWorldSearchPatch : ModulePatch
     {
         if (__result?.Actions == null || !BatteryPacks.IsPack(rootItem)) return;
         __result.Actions.RemoveAll(a => a.Name == "Search");
+    }
+}
+
+/// <summary>
+/// 7. Double left click on a pack inspects it. The game's double click means "Open" for a container (and "Inspect"
+/// for everything else); packs have no Open (patch 1), so the click did nothing.
+/// </summary>
+public class PackDoubleClickPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(EFT.UI.DragAndDrop.ItemView), nameof(EFT.UI.DragAndDrop.ItemView.OnClick));
+
+    [PatchPrefix]
+    public static bool Prefix(EFT.UI.DragAndDrop.ItemView __instance, PointerEventData.InputButton button, bool doubleClick)
+    {
+        if (button != PointerEventData.InputButton.Left || !doubleClick || !BatteryPacks.IsPack(__instance.Item)) return true;
+        if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.LeftAlt)
+            || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+            return true; // quick-move clicks stay the game's
+        return !__instance.NewContextInteractions.ExecuteInteraction(EItemInfoButton.Inspect);
     }
 }
 

@@ -58,7 +58,11 @@ public class BatteriesRechargedMod(
     HideoutTable hideoutTable,
     LocaleTable localeTable,
     InventoryHelper inventoryHelper,
-    SPTarkov.Server.Core.Routers.EventOutputHolder eventOutputHolder) : IOnLoad
+    SPTarkov.Server.Core.Routers.EventOutputHolder eventOutputHolder
+#if SPT5
+    , SPTarkov.Server.Core.Utils.Cloners.ICloner cloner
+#endif
+    ) : IOnLoad
 {
 #endif
     private const string Tag = "[BatteriesRecharged]";
@@ -130,7 +134,9 @@ public class BatteriesRechargedMod(
         new ChargerHideoutUpdatePatch().Enable();
 
         // 2d. The Charging Station hideout area, and the patches that add it to profiles and let you take batteries out.
+#if !SPT5 // 5.0: off until the client can show it (a vanilla client may fail on an unknown area type)
         ChargingStationArea.AddToDatabase(hideoutTable, localeTable, msg => logger.Info($"{Tag} {msg}"));
+#endif
         ChargingStationProfilePatch.Log = msg => logger.Info($"{Tag} {msg}");
         ChargingStationProfilePatch.IsDeveloper = profileHelper.IsDeveloperAccount;
         new ChargingStationProfilePatch().Enable();
@@ -214,6 +220,18 @@ public class BatteriesRechargedMod(
     }
 
     /// <summary>
+    /// The start of an "override" object for a cloned item. SPT copies every non-null value of it onto the clone.
+    /// On 4.x an empty object is enough. On 5.0 many values are plain numbers and bools (never null), so an empty
+    /// object would write 0 over the clone (stack size, size, weight). There we start from a copy of the source.
+    /// </summary>
+    private TemplateItemProperties Overrides(MongoId source) =>
+#if SPT5
+        cloner.Clone(templates.Items[source].Properties!)!;
+#else
+        new();
+#endif
+
+    /// <summary>
     /// Creates a new battery by copying an existing one and changing its name, price and charge capacity.
     /// </summary>
     private void CreateBattery(BatteryDefinition b)
@@ -226,7 +244,7 @@ public class BatteriesRechargedMod(
 #if !SPT40
             NewItemName = b.ShortName,
 #endif
-            OverrideProperties = new TemplateItemProperties
+            OverrideProperties = Overrides(b.CloneFrom) with
             {
                 // Charge runs from 0 to 100, so it reads as a percentage.
                 MaxResource = 100,
@@ -267,7 +285,7 @@ public class BatteriesRechargedMod(
 #if !SPT40
             NewItemName = BatteryDefinitions.MultimeterShortName,
 #endif
-            OverrideProperties = new TemplateItemProperties { MaxResource = 100, Resource = 100 },
+            OverrideProperties = Overrides(ItemIds.GasAnalyzer) with { MaxResource = 100, Resource = 100 },
             HandbookParentId = ItemIds.HandbookElectronics,
             HandbookPriceRoubles = BatteryDefinitions.MultimeterPrice,
             FleaPriceRoubles = BatteryDefinitions.MultimeterPrice,
@@ -302,7 +320,7 @@ public class BatteriesRechargedMod(
 #if !SPT40
             NewItemName = BatteryDefinitions.SealedCellName,
 #endif
-            OverrideProperties = new TemplateItemProperties { MaxResource = 100, Resource = 100, CanSellOnRagfair = false },
+            OverrideProperties = Overrides(ItemIds.AABattery) with { MaxResource = 100, Resource = 100, CanSellOnRagfair = false },
             HandbookParentId = ItemIds.HandbookElectronics,
             HandbookPriceRoubles = 1000,
             FleaPriceRoubles = 1000,
@@ -352,7 +370,7 @@ public class BatteriesRechargedMod(
 #if !SPT40
             NewItemName = pack.ShortName,
 #endif
-            OverrideProperties = new TemplateItemProperties
+            OverrideProperties = Overrides(ItemIds.SimpleWallet) with
             {
                 CanSellOnRagfair = false, // the flea market would list packs empty
             },

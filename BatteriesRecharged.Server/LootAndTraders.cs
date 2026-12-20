@@ -49,6 +49,13 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
         return added;
     }
 
+    // 5.0: vanilla payment entries carry type "ItemRequirement"; without it the client shows no offer. 4.x leaves it unset.
+#if SPT5
+    private static BarterScheme Scheme(double count, string tpl) => new() { Type = "ItemRequirement", Count = count, Template = tpl };
+#else
+    private static BarterScheme Scheme(double count, string tpl) => new() { Count = count, Template = tpl };
+#endif
+
     public bool AddOffer(TraderOffer offer, string itemTpl, PackDefinition? pack)
     {
         if (!traders.TryGetValue(offer.TraderId, out var trader) || trader.Assort is null) return false;
@@ -67,9 +74,15 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
             // Limited by trader stock (refills on restock). Single items also get the per-player limit
             // ("X/Y left"). Packs don't: the client failed to show any price or barter for pack offers with a
             // per-player limit (tested 2026-12-01), while stock-limited packs worked.
+#if SPT5
+            // 5.0: vanilla offers are unlimited in stock and limited per player by BuyRestrictionMax (packs too).
+            // A small real stock made the 5.0 client show "item has been sold".
+            Upd = new Upd { UnlimitedCount = true, StackObjectsCount = 999999, BuyRestrictionMax = offer.Stock, BuyRestrictionCurrent = 0 },
+#else
             Upd = pack is null
                 ? new Upd { UnlimitedCount = false, StackObjectsCount = offer.Stock, BuyRestrictionMax = offer.Stock, BuyRestrictionCurrent = 0 }
                 : new Upd { UnlimitedCount = false, StackObjectsCount = offer.Stock },
+#endif
         });
 
         // A pack offer also lists the batteries inside it, so you buy a full pack.
@@ -78,8 +91,8 @@ public class LootAndTraders(TradersTable traders, LocationTable locations, ModCo
 
         // What you pay: a list of items. For cash it's one "item" (the currency); for a barter, the barter items.
         var payment = offer.IsBarter
-            ? offer.Barter!.Select(b => new BarterScheme { Count = b.Count, Template = b.ItemId }).ToList()
-            : [new BarterScheme { Count = offer.Price, Template = offer.TraderId == Peacekeeper ? Dollars : Roubles }];
+            ? offer.Barter!.Select(b => Scheme(b.Count, b.ItemId)).ToList()
+            : [Scheme(offer.Price, offer.TraderId == Peacekeeper ? Dollars : Roubles)];
         trader.Assort.BarterScheme[offerId] = [payment];
         trader.Assort.LoyalLevelItems[offerId] = offer.LoyaltyLevel;
         return true;

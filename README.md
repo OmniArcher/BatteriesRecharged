@@ -39,8 +39,9 @@ client plugin has not been tested in game, and there is no Fika support. In that
   it yet) to charge it. The cell is filled in loot, on bots, on purchases and in old saves. The examine window shows
   its charge directly ("Battery Charge").
 - **More cells**: some devices (PEQ-2, X400, Zenit 2D, Zeus-Pro, GPNVG-18, ComTac headsets) take 2 to 4 batteries.
-- **devices.json** in the server mod folder: change which devices take batteries, cell counts and runtime. Other mods can
-  ship a `batteriesrecharged.json` to add their devices.
+- **devices.json** in the server mod folder: change which devices take batteries, which cell types fit, cell counts and
+  runtime, one line per device: `"<item ID>": { "cells": 2, "cellType": ["AA", "AAA"] }`. Other mods can ship a
+  `batteriesrecharged.json` to add their devices.
 - Own 3D models for the batteries, packs and the station.
 
 ## Install

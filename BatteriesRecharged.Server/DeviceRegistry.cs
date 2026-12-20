@@ -15,12 +15,16 @@ public class DeviceFile
     [JsonPropertyName("categories")] public Dictionary<string, FileCategory>? Categories { get; set; }
     [JsonPropertyName("devices")] public Dictionary<string, FileDevice>? Devices { get; set; }
     [JsonPropertyName("excluded")] public List<string>? Excluded { get; set; }
+    /// <summary>Any other top-level key: a 24-character item ID is a device ("<id>": { "cells": 2, "cellType": [...] }).</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public class FileCategory
 {
     /// <summary>Battery sizes ("AA", "AAA", "CR123A", "CR2032", "18650", "D") or item IDs.</summary>
     [JsonPropertyName("batteries")] public List<string>? Batteries { get; set; }
+    /// <summary>The same as "batteries" (the newer name). It wins if both are given.</summary>
+    [JsonPropertyName("cellType")] public List<string>? CellType { get; set; }
     [JsonPropertyName("cells")] public int? Cells { get; set; }
     [JsonPropertyName("redDot")] public bool? RedDot { get; set; }
     [JsonPropertyName("wireless")] public bool? Wireless { get; set; }
@@ -29,6 +33,8 @@ public class FileCategory
 public class FileDevice
 {
     [JsonPropertyName("batteries")] public List<string>? Batteries { get; set; }
+    /// <summary>The same as "batteries" (the newer name). It wins if both are given.</summary>
+    [JsonPropertyName("cellType")] public List<string>? CellType { get; set; }
     [JsonPropertyName("cells")] public int? Cells { get; set; }
     /// <summary>Category name for the drain settings (config.json deviceRuntimeHours). Needed for devices outside our categories.</summary>
     [JsonPropertyName("category")] public string? Category { get; set; }
@@ -126,15 +132,23 @@ public static class DeviceRegistry
         foreach (var (name, c) in file.Categories ?? [])
         {
             Categories.TryGetValue(name, out var old);
-            var batteries = ResolveBatteries(c.Batteries, warn, source) ?? old?.Batteries;
+            var batteries = ResolveBatteries(c.CellType ?? c.Batteries, warn, source) ?? old?.Batteries;
             if (batteries is null) { warn($"{source}: category '{name}' has no batteries. Skipped."); continue; }
             Categories[name] = new CategorySpec(name, batteries, ClampCells(c.Cells ?? old?.Cells ?? 1),
                 c.RedDot ?? old?.IsRedDot ?? false, c.Wireless ?? old?.Wireless ?? false);
         }
-        foreach (var (id, d) in file.Devices ?? [])
+        // Devices: the "devices" section (older layout) and top-level item IDs ("<id>": { "cells": 2, "cellType": [...] }).
+        var devices = new Dictionary<string, FileDevice>(file.Devices ?? []);
+        foreach (var (key, value) in file.Extra ?? [])
+        {
+            if (key.Length != 24) { warn($"{source}: unknown entry '{key}' ignored (an item ID has 24 characters)."); continue; }
+            try { devices[key] = value.Deserialize<FileDevice>(Json) ?? new FileDevice(); }
+            catch (Exception e) { warn($"{source}: could not read device {key} ({e.Message}). Skipped."); }
+        }
+        foreach (var (id, d) in devices)
         {
             Devices.TryGetValue(id, out var old);
-            var batteries = ResolveBatteries(d.Batteries, warn, source) ?? old?.Batteries;
+            var batteries = ResolveBatteries(d.CellType ?? d.Batteries, warn, source) ?? old?.Batteries;
             if (batteries is null && d.Category != null && Categories.TryGetValue(d.Category, out var cat)) batteries = cat.Batteries;
             if (batteries is null) { warn($"{source}: device {id} has no batteries. Skipped."); continue; }
             Devices[id] = new DeviceSpec(batteries, ClampCells(d.Cells ?? old?.Cells ?? 1), d.Category ?? old?.Category,
