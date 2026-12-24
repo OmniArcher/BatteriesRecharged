@@ -14,7 +14,7 @@
 - Multi-cell devices and sealed wireless devices need the right power.
 - The Charging Station charges batteries, wireless devices and the multimeter.
 - Low batteries dim lights, affect vision and make headsets beep.
-- Dropped lit lights drain. Stored devices and devices on bodies switch off.
+- Dropped lit lights drain in solo raids but retain charge in Fika raids. Stored devices and devices on bodies switch off.
 - Optional red dots need batteries; etched reticles remain visible without power.
 
 ### Installation
@@ -40,7 +40,7 @@ The server `config.json` controls battery drain, loot and device types. Red dots
 
 - **Better Flashlights 2.0.0:** automatic flicker is disabled and locked; the battery controls flicker.
 - **Lots of Loot Redux 5.0.0:** battery packs fill with batteries.
-- **Fika is not supported on SPT 5.0.x.** Charge sync is not implemented or tested.
+- **Fika:** support is included on SPT 5.0.x. A solo startup passed and a solo log showed charge being applied. **Two-player charge sync is not verified.** Device condition sync is not included.
 - Other 4.1-specific integrations are not ported unless stated above.
 
 #### Report a bug

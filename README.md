@@ -7,7 +7,7 @@ Powered gear needs batteries in SPT 5.0. Night vision, thermals, flashlights, la
 - Find batteries and packs in loot, buy them from traders, and recharge cells at the three-level Charging Station.
 - Replace cells in multi-cell devices. Charge sealed wireless devices and the multimeter in their station bays.
 - Low batteries dim lights, affect vision and make headsets beep. Change batteries quickly in raid.
-- Switched-on lights on the ground drain. Devices in containers or on dead bodies switch off.
+- Switched-on lights on the ground drain in solo raids, but keep their charge in Fika raids. Devices in containers or on dead bodies switch off.
 - Some sights have an etched reticle that remains visible without power. The Hensoldt RV is one.
 - `devices.json` controls device types, cell counts and runtimes. Other mods can provide a `batteriesrecharged.json` file.
 
@@ -24,7 +24,7 @@ Back up your settings before updating: extraction replaces `config.json`. The se
 
 - Better Flashlights 2.0.0: its auto flicker is disabled and locked, so battery flicker controls the light.
 - Lots of Loot Redux 5.0.0: battery packs are filled; loose batteries and packs were tested in raid.
-- Fika charge sync is **not implemented or tested on SPT 5.0**. Do not assume that other players see the correct charge or light state.
+- Fika support is included for SPT 5.0. Only a solo startup and a solo log showing charge being applied have been tested. **Two-player charge sync is not verified.** Device condition sync is not included.
 - Other 4.1-specific integrations are not ported to 5.0 unless stated above.
 
 ## Removal

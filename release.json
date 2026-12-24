@@ -7,10 +7,11 @@
       "sptDir": "D:\\SPT-5.0",
       "bin": "bin",
       "props": [],
-      "projects": ["BatteriesRecharged.Client.Spt5", "BatteriesRecharged.Server.Spt5"],
+      "projects": ["BatteriesRecharged.Client.Spt5", "BatteriesRecharged.Fika.Client.Spt5", "BatteriesRecharged.Server.Spt5"],
       "files": {
         "BepInEx/plugins/BatteriesRecharged": [
           "BatteriesRecharged.Client.Spt5/{bin}/Release/net10.0/BatteriesRecharged.Client.dll",
+          "BatteriesRecharged.Fika.Client.Spt5/{bin}/Release/net10.0/BatteriesRecharged.Fika.dll",
           "Art/batteriesrecharged.bundle",
           "Art/beep2.mp3"
         ],
