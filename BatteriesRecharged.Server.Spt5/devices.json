@@ -1,0 +1,83 @@
+// BatteriesRecharged devices. Restart the SPT server after a change.
+//
+// Which devices need batteries, which cell types fit, and how many cells.
+// Order of precedence: this file wins over other mods' "batteriesrecharged.json" files, which win over the built-in tables.
+// Only list what you want to ADD or CHANGE; everything not listed keeps its built-in value.
+//
+// To make or change a device, add a line with its item ID (24 characters):
+//   "<item ID>": { "cells": 2, "cellType": ["AA", "AAA"] }
+//
+// "cellType":  cells that fit. Sizes "AA", "AAA", "CR123A", "CR2032", "CR1632", "CR1225", "1/3N", "18650", "D", or item IDs. List as many as you like:
+//              any one of them fits. Rechargeable cells of the same size fit too. ("batteries" is the old name and still works.)
+// "cells":     1-4 battery slots. The device works only when every slot holds a charged battery.
+// "category":  names the drain hours in config.json (deviceRuntimeHours). Needed for items outside the categories below.
+// "hours":     hours one full charge lasts while on. Replaces the category hours for this device.
+// "wireless":  true = a sealed built-in cell instead of battery slots; charges in a wireless bay of the Charging Station (level 2).
+// "etched":    true = the reticle of this sight stays visible, but unlit, with a dead or missing battery. For sights with an
+//              etched or daylight reticle. Built in: Hensoldt RV. Red dots and holographic sights go dark.
+// "excluded":  item IDs that get no battery slot.
+//
+// "categories" set the default for every device of a game category, with the same "cellType" and "cells".
+// A line for one device (by item ID) wins over its category.
+{
+  "categories": {
+    "NightVision":       { "cellType": ["CR123A"], "cells": 1 },
+    "ThermalVision":     { "cellType": ["CR123A"], "cells": 1 },
+    "Flashlight":        { "cellType": ["CR123A"], "cells": 1 },
+    "TacticalCombo":     { "cellType": ["CR123A"], "cells": 1 },
+    "LightLaser":        { "cellType": ["CR123A"], "cells": 1 },
+    "SpecialScope":      { "cellType": ["CR123A"], "cells": 1 },
+    "Headphones":        { "cellType": ["AA"],     "cells": 1 },
+    "Collimator":        { "cellType": ["CR2032"], "cells": 1, "redDot": true },
+    "CompactCollimator": { "cellType": ["CR2032"], "cells": 1, "redDot": true }
+  },
+
+  // Devices with more than one cell
+  "5d10b49bd7ad1a1a560708b0": { "cells": 2 },                                // AN/PEQ-2 (2x AA)
+  "56def37dd2720bec348b456a": { "category": "TacticalCombo", "cells": 2 },   // SureFire X400 Ultra (2x CR123A)
+  "646f62fee779812413011ab7": { "cells": 2 },                                // Zenit 2D (2x D)
+  "63fc44e2429a8a166c7f61e6": { "category": "SpecialScope", "cells": 4 },    // Armasight Zeus-Pro 640 (4x CR123A)
+  "5c0558060db834001b735271": { "category": "NightVision", "cells": 4 },     // L3Harris GPNVG-18 (4x CR123A)
+  "689c887cd18a3665b8045743": { "category": "Flashlight", "cells": 2 },      // SureFire M600 Ultra (2x CR123A)
+  "626becf9582c3e319310b837": { "category": "TacticalCombo", "cells": 2 },   // Insight WMX200 (2x CR123A)
+  "6272370ee4013c5d7e31f418": { "category": "TacticalCombo", "cells": 2 },   // Olight Baldr Pro (2x CR123A)
+  "6272379924e29f06af4d5ecb": { "category": "TacticalCombo", "cells": 2 },   // Olight Baldr Pro, Tan (2x CR123A)
+  // Headsets with 2x AAA
+  "5645bcc04bdc2d363b8b4572": { "category": "Headphones", "cells": 2 },      // Peltor ComTac II
+  "628e4e576d783146b124c64d": { "category": "Headphones", "cells": 2 },      // Peltor ComTac IV Hybrid
+  "66b5f693acff495a294927e3": { "category": "Headphones", "cells": 2 },      // Peltor ComTac V
+  "66b5f6985891c84aab75ca76": { "category": "Headphones", "cells": 2 },      // Peltor ComTac VI
+  "69c1632ca078dbb51e0e31b5": { "category": "Headphones", "cells": 2 },      // Peltor ComTac VI (Black)
+  "69c163b17c7040819b086502": { "category": "Headphones", "cells": 2 },      // Peltor ComTac VI (Ranger Green)
+  "66b5f69ea7f72d197e70bcdb": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac V
+  "66b5f6a28ca68c6461709ed8": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac VI
+  "69c264c00f660b3f0d058fcf": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac VI (Black)
+  "69c26593ea474c30ad069f8f": { "category": "Headphones", "cells": 2 },      // TW EXFIL ComTac VI (Ranger Green)
+  "5b432b965acfc47a8774094e": { "category": "Headphones", "cells": 2 },      // GSSh-01
+  "6033fa48ffd42c541047f728": { "category": "Headphones", "cells": 2 },      // OPSMEN Earmor M32
+  "693bb59250fafa102607aeb7": { "category": "Headphones", "cells": 2 },      // OPSMEN Earmor M32 (White)
+  "5aa2ba71e5b5b000137b758f": { "category": "Headphones", "cells": 2 },      // MSA Sordin Supreme PRO-X/L
+  "5e4d34ca86f774264f758330": { "category": "Headphones", "cells": 2 },      // Walker's Razor Digital
+  "69d3c156cdeff2f448010e2e": { "category": "Headphones", "cells": 2 },      // Walker's Razor Digital (Molon Labe)
+  "6a56665a3b664c6b2c0d784a": { "category": "Headphones", "cells": 2 },      // Walker's Razor Slim (Woodland)
+  "6a566628d1d0c640e6034ebb": { "category": "Headphones", "cells": 2 },      // Walker's Razor Slim (Carbon Fiber)
+  "66b5f68de98be930d701c00e": { "category": "Headphones", "cells": 2 },      // Safariland Liberator HP 2.0 (FDE)
+  "69c14efe66c213ea750e1960": { "category": "Headphones", "cells": 2 },      // Safariland Liberator HP 2.0 (Black)
+  "69c14fa8b33aad3beb036878": { "category": "Headphones", "cells": 2 },      // Safariland Liberator HP 2.0 (MultiCam Black)
+  "69c139c022093da1c50a8808": { "category": "Headphones", "cells": 2 },      // Safariland Liberator HP 2.0 (MultiCam)
+  "6a5615d8a166c11ce900e1a6": { "category": "Headphones", "cells": 2 },      // Safariland Liberator HP 2.0 (Desert Tiger Stripe)
+  "5c165d832e2216398b5a7e36": { "category": "Headphones", "cells": 2 },      // Peltor Tactical Sport
+  "5f60cd6cf2bcbb675b00dac6": { "category": "Headphones", "cells": 2 },      // Walker's XCEL 500BT
+
+  // Wireless devices: a sealed built-in cell, charged on a wireless bay of the Charging Station (level 2)
+  "68bf405779c8186398099017": { "category": "Headphones", "wireless": true },                  // Peltor TEP-300 earbuds
+  "5d1b5e94d7ad1a2b865a96b0": { "category": "SpecialScope", "wireless": true },                // FLIR RS-32
+  "606f2696f2cb2e02a42aceb1": { "category": "ThermalVision", "wireless": true },               // MP-155 Ultima
+  "67641b461c2eb66ade05dba6": { "category": "SpecialScope", "wireless": true },                // Cyclone Shakhin
+
+  "excluded": [
+    "5cebec38d7f00c00110a652a", // FN P90 Ring Sight
+    "688a0b38467521f9080693a3", // Meprolight M21 (fibre optic and tritium)
+    "618a5d5852ecee1505530b2a"  // NPZ PK1 Obzor (daylight only)
+  ]
+}

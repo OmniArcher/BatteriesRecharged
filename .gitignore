@@ -1,0 +1,6 @@
+bin/
+obj/
+.claude/
+HANDOFF.md
+PLAN-5.0.md
+release/
