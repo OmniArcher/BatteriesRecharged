@@ -212,3 +212,28 @@ public class DeviceSlotPass(
         return true;
     }
 }
+
+/// <summary>
+/// Puts the batteries a device takes at the top of its description.
+/// It runs last: item mods that write their descriptions later would replace the line.
+/// </summary>
+[Injectable(TypePriority = int.MaxValue)]
+public class BatteryDescriptions(LocaleTable localeTable) : IOnLoad
+{
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        foreach (var locale in localeTable.Global.Values)
+            locale.AddTransformer(data =>
+            {
+                if (data is null) return data!;
+                foreach (var (id, batteries) in BotDeviceFillPatch.Devices)
+                {
+                    var names = string.Join(" / ", batteries.Select(b => data.GetValueOrDefault($"{b} ShortName")));
+                    var cells = ClientConfigRouter.DeviceCells[id];
+                    data[$"{id} Description"] = $"Battery: {(cells > 1 ? $"{cells}x " : "")}{names}\n\n{data.GetValueOrDefault($"{id} Description")}";
+                }
+                return data;
+            });
+        return Task.CompletedTask;
+    }
+}
